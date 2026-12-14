@@ -1,0 +1,218 @@
+{
+  "dataset_files": [
+    "data/tremor_vs_voluntary_features.csv"
+  ],
+  "task": "Active Observable Tremor vs. Control / Voluntary Motion (Non-Diagnostic)",
+  "cv_strategy": "Subject-Disjoint Stratified 5-Fold (Unfiltered Validation)",
+  "num_samples": 16860,
+  "num_subjects": 104,
+  "n_splits": 5,
+  "selected_model": "RandomForest (Depth-3 Subject-Balanced)",
+  "models": {
+    "BandPowerBaseline (Rule)": {
+      "name": "BandPowerBaseline (Rule)",
+      "full_unfiltered": {
+        "accuracy": 0.8011631724115658,
+        "balanced_accuracy": 0.45571124406795704,
+        "balanced_accuracy_std": 0.0314454792398567,
+        "macro_precision": 0.48138169098670547,
+        "macro_f1": 0.4658063361567094,
+        "auroc_mean": 0.4557112440679571,
+        "auroc_std": 0.031445479239856695,
+        "confusion_matrix": [
+          [
+            13386,
+            2109
+          ],
+          [
+            1259,
+            106
+          ]
+        ]
+      },
+      "observable_subset": {
+        "accuracy": 0.8379456524134973,
+        "balanced_accuracy": 0.4801185844184818,
+        "macro_f1": 0.4836247228555631,
+        "auroc_mean": 0.4801185844184818,
+        "recall": 0.09639885222381636
+      },
+      "external_pads": {
+        "pads_tremordom_n": 191,
+        "pads_tremordom_recall": 0.418848167539267,
+        "pads_hc_n": 1580,
+        "pads_hc_specificity": 0.9981012658227848,
+        "pads_hc_fpr": 0.0018987341772151898
+      },
+      "num_classes": 2,
+      "class_names": [
+        "Control / Low Risk",
+        "Elevated Tremor Risk"
+      ]
+    },
+    "LogisticRegression": {
+      "name": "LogisticRegression",
+      "full_unfiltered": {
+        "accuracy": 0.8744406904881284,
+        "balanced_accuracy": 0.7727943400942353,
+        "balanced_accuracy_std": 0.14365751577026242,
+        "macro_precision": 0.6617730325898558,
+        "macro_f1": 0.6750479698794128,
+        "auroc_mean": 0.8423416651867536,
+        "auroc_std": 0.16048120074093164,
+        "confusion_matrix": [
+          [
+            13703,
+            1792
+          ],
+          [
+            312,
+            1053
+          ]
+        ]
+      },
+      "observable_subset": {
+        "accuracy": 0.8835441600826099,
+        "balanced_accuracy": 0.7989213607249634,
+        "macro_f1": 0.6247108253916881,
+        "auroc_mean": 0.8795333095640689,
+        "recall": 0.7136084352440163
+      },
+      "external_pads": {
+        "pads_tremordom_n": 191,
+        "pads_tremordom_recall": 0.5706806282722513,
+        "pads_hc_n": 1580,
+        "pads_hc_specificity": 0.9784810126582278,
+        "pads_hc_fpr": 0.021518987341772152
+      },
+      "num_classes": 2,
+      "class_names": [
+        "Control / Low Risk",
+        "Elevated Tremor Risk"
+      ]
+    },
+    "RandomForest (Depth-3 Subject-Balanced)": {
+      "name": "RandomForest (Depth-3 Subject-Balanced)",
+      "full_unfiltered": {
+        "accuracy": 0.8747770479843521,
+        "balanced_accuracy": 0.6513100113592973,
+        "balanced_accuracy_std": 0.055333409080254047,
+        "macro_precision": 0.6185210814536444,
+        "macro_f1": 0.6220781515753643,
+        "auroc_mean": 0.7954407384751867,
+        "auroc_std": 0.05218030610517909,
+        "confusion_matrix": [
+          [
+            14143,
+            1352
+          ],
+          [
+            761,
+            604
+          ]
+        ]
+      },
+      "observable_subset": {
+        "accuracy": 0.915111043235372,
+        "balanced_accuracy": 0.9427730813000128,
+        "macro_f1": 0.6867404183792852,
+        "auroc_mean": 0.989107063175729,
+        "recall": 0.9728571428571428
+      },
+      "external_pads": {
+        "pads_tremordom_n": 191,
+        "pads_tremordom_recall": 0.8219895287958116,
+        "pads_hc_n": 1580,
+        "pads_hc_specificity": 0.9873417721518988,
+        "pads_hc_fpr": 0.012658227848101266
+      },
+      "num_classes": 2,
+      "class_names": [
+        "Control / Low Risk",
+        "Elevated Tremor Risk"
+      ]
+    },
+    "GradientBoosting (Depth-2 Subject-Balanced)": {
+      "name": "GradientBoosting (Depth-2 Subject-Balanced)",
+      "full_unfiltered": {
+        "accuracy": 0.9049474578255486,
+        "balanced_accuracy": 0.6692338851497082,
+        "balanced_accuracy_std": 0.05452930007402559,
+        "macro_precision": 0.66358385194126,
+        "macro_f1": 0.659385632285722,
+        "auroc_mean": 0.7115462164309602,
+        "auroc_std": 0.12816857532011933,
+        "confusion_matrix": [
+          [
+            14640,
+            855
+          ],
+          [
+            757,
+            608
+          ]
+        ]
+      },
+      "observable_subset": {
+        "accuracy": 0.9465992494856523,
+        "balanced_accuracy": 0.9665098123970891,
+        "macro_f1": 0.7493556954790981,
+        "auroc_mean": 0.9919358158630203,
+        "recall": 0.9882352941176471
+      },
+      "external_pads": {
+        "pads_tremordom_n": 191,
+        "pads_tremordom_recall": 0.6492146596858639,
+        "pads_hc_n": 1580,
+        "pads_hc_specificity": 0.989240506329114,
+        "pads_hc_fpr": 0.010759493670886076
+      },
+      "num_classes": 2,
+      "class_names": [
+        "Control / Low Risk",
+        "Elevated Tremor Risk"
+      ]
+    },
+    "SVM (RBF)": {
+      "name": "SVM (RBF)",
+      "full_unfiltered": {
+        "accuracy": 0.9381084771519937,
+        "balanced_accuracy": 0.6606428020326514,
+        "balanced_accuracy_std": 0.1037815258986955,
+        "macro_precision": 0.7938642089435224,
+        "macro_f1": 0.6905026549815958,
+        "auroc_mean": 0.9003734580257404,
+        "auroc_std": 0.10770271837008343,
+        "confusion_matrix": [
+          [
+            15348,
+            147
+          ],
+          [
+            922,
+            443
+          ]
+        ]
+      },
+      "observable_subset": {
+        "accuracy": 0.97317610635917,
+        "balanced_accuracy": 0.7301858446705429,
+        "macro_f1": 0.7386826487920031,
+        "auroc_mean": 0.9439040851714907,
+        "recall": 0.46986882557901205
+      },
+      "external_pads": {
+        "pads_tremordom_n": 191,
+        "pads_tremordom_recall": 0.2670157068062827,
+        "pads_hc_n": 1580,
+        "pads_hc_specificity": 0.9981012658227848,
+        "pads_hc_fpr": 0.0018987341772151898
+      },
+      "num_classes": 2,
+      "class_names": [
+        "Control / Low Risk",
+        "Elevated Tremor Risk"
+      ]
+    }
+  }
+}

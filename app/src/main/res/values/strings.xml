@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">TremorTracker</string>
+    <string name="app_full_title">Real-Time Motor Tremor Tracker</string>
+    <string name="research_disclaimer">Notice: This application is an objective motor assessment research prototype designed for personal longitudinal tracking. It does not provide medical diagnosis or replace consultation with a qualified neurologist.</string>
+</resources>
