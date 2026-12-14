@@ -12,6 +12,7 @@ import com.vvce.tremortracker.data.local.entity.TestSessionEntity
 import com.vvce.tremortracker.data.model.SynchronizedImuSample
 import com.vvce.tremortracker.data.model.TestType
 import com.vvce.tremortracker.data.model.TremorSeverityBand
+import com.vvce.tremortracker.data.remote.TremorCloudRepository
 import com.vvce.tremortracker.data.repository.TremorRepository
 import com.vvce.tremortracker.dsp.SessionDspResult
 import com.vvce.tremortracker.dsp.TremorDspPipeline
@@ -29,6 +30,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -143,6 +145,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private var isAppForeground = true
     private var activeRoute: String? = "dashboard"
     private var lastSnapshotVersion = -1L
+    @Volatile
+    private var hasAttemptedCloudSync = false
 
     init {
         applySensorPowerPolicy()
@@ -151,6 +155,31 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun clearStatusMessage() {
         _statusMessage.value = null
+    }
+
+    fun restoreCloudSessionsIfEmpty() {
+        if (hasAttemptedCloudSync) return
+        hasAttemptedCloudSync = true
+        viewModelScope.launch(Dispatchers.IO) {
+            val cloudRepo = TremorCloudRepository()
+            val localSessions = repository.getAllSessions().first()
+            val cloudRecords = cloudRepo.fetchRecentRecords(limit = 30).getOrNull() ?: return@launch
+
+            if (localSessions.isEmpty() && cloudRecords.isNotEmpty()) {
+                cloudRecords.reversed().forEach { record ->
+                    repository.saveSessionWithRawData(
+                        session = cloudRepo.toLocalSessionEntity(record),
+                        samples = emptyList()
+                    )
+                }
+            } else if (localSessions.isNotEmpty() && cloudRecords.isEmpty()) {
+                localSessions.take(20).reversed().forEach { session ->
+                    val records = repository.getRawRecordsForSession(session.id)
+                    val samples = SessionCsvExporter.toSynchronizedSamples(records)
+                    cloudRepo.syncSession(session, samples)
+                }
+            }
+        }
     }
 
     /**
@@ -445,6 +474,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 // Persist session metadata AND raw IMU timestamped frames in SQLite
                 repository.saveSessionWithRawData(entity, currentState.recordedSamples)
 
+                // Sync summary + downsampled sensor data to Supabase tremor_records (non-blocking if offline)
+                val cloudSynced = TremorCloudRepository()
+                    .syncSession(entity, currentState.recordedSamples)
+                    .isSuccess
+
                 withContext(Dispatchers.Main) {
                     _testUiState.value = GuidedTestUiState(
                         phase = TestPhase.PREPARATION,
@@ -454,7 +488,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         mlRuntimeState = getCurrentMlState()
                     )
                     applySensorPowerPolicy()
-                    _statusMessage.value = "Assessment record saved to local database."
+                    _statusMessage.value = if (cloudSynced) {
+                        "Assessment record saved locally & synced to cloud."
+                    } else {
+                        "Assessment record saved to local database."
+                    }
                 }
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {

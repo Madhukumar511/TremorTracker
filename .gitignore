@@ -1,6 +1,8 @@
 *.iml
 .gradle/
 local.properties
+.env
+.env.*
 .idea/
 .DS_Store
 /build
@@ -13,5 +15,9 @@ local.properties
 .pytest_cache/
 __pycache__/
 **/__pycache__/
-data/
+/data/
 docs/
+*.apk
+*.aab
+*.keystore
+*.jks

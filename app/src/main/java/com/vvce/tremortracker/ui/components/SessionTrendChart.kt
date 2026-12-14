@@ -86,7 +86,8 @@ internal fun formatBandPowerReadable(value: Float): String = when {
 @Composable
 fun SessionTrendChart(
     sessions: List<TestSessionEntity>,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onStartAssessment: (() -> Unit)? = null
 ) {
     var selectedFilter by remember { mutableStateOf<TestType?>(null) }
     val filteredInput = remember(sessions, selectedFilter) {
@@ -215,6 +216,24 @@ fun SessionTrendChart(
                             color = Slate400,
                             textAlign = TextAlign.Center
                         )
+                        if (onStartAssessment != null) {
+                            Box(
+                                modifier = Modifier
+                                    .padding(top = 6.dp)
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .background(ClinicalTeal.copy(alpha = 0.20f))
+                                    .border(1.dp, ClinicalTealLight.copy(alpha = 0.6f), RoundedCornerShape(20.dp))
+                                    .clickable { onStartAssessment() }
+                                    .padding(horizontal = 14.dp, vertical = 6.dp)
+                            ) {
+                                Text(
+                                    text = "Start Assessment →",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = ClinicalTealLight
+                                )
+                            }
+                        }
                     }
                 }
             } else {

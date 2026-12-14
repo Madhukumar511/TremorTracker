@@ -71,8 +71,6 @@ fun DashboardScreen(
     val latestSession by viewModel.latestSession.collectAsState()
     val allSessions by viewModel.allSessions.collectAsState()
     val sessionCount by viewModel.sessionCount.collectAsState()
-    val liveWaveformSamples by viewModel.liveWaveformSamples.collectAsState()
-    val sensorStatus by viewModel.sensorStatus.collectAsState()
     var showOverviewInfo by remember { mutableStateOf(false) }
 
     LazyColumn(
@@ -86,7 +84,7 @@ fun DashboardScreen(
         // Editorial Header + Info Affordance
         item {
             HeaderSection(
-                sensorStatus = sensorStatus,
+                viewModel = viewModel,
                 onToggleInfo = { showOverviewInfo = !showOverviewInfo }
             )
         }
@@ -124,7 +122,10 @@ fun DashboardScreen(
 
         // Hero Graph 1: Longitudinal 3-8 Hz Band Power Trend
         item {
-            SessionTrendChart(sessions = allSessions)
+            SessionTrendChart(
+                sessions = allSessions,
+                onStartAssessment = onNavigateToTest
+            )
         }
 
         // Latest Saved Assessment Card
@@ -135,9 +136,9 @@ fun DashboardScreen(
             )
         }
 
-        // Hero Graph 2: Real-Time Tri-Axial IMU Waveform
+        // Hero Graph 2: Real-Time Tri-Axial IMU Waveform (scoped collection avoids recomposing whole screen)
         item {
-            LiveWaveformCanvas(samples = liveWaveformSamples)
+            LiveWaveformSection(viewModel = viewModel)
         }
 
         // Longitudinal Metrics Summary from Room DB
@@ -152,10 +153,17 @@ fun DashboardScreen(
 }
 
 @Composable
+private fun LiveWaveformSection(viewModel: MainViewModel) {
+    val liveWaveformSamples by viewModel.liveWaveformSamples.collectAsState()
+    LiveWaveformCanvas(samples = liveWaveformSamples)
+}
+
+@Composable
 private fun HeaderSection(
-    sensorStatus: SensorStatus,
+    viewModel: MainViewModel,
     onToggleInfo: () -> Unit
 ) {
+    val sensorStatus by viewModel.sensorStatus.collectAsState()
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
