@@ -26,9 +26,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vvce.tremortracker.data.model.TremorSeverityBand
-import com.vvce.tremortracker.ui.theme.Slate400
-import com.vvce.tremortracker.ui.theme.Slate700
-import com.vvce.tremortracker.ui.theme.Slate800
+import com.vvce.tremortracker.ui.theme.TremorTheme
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -43,6 +41,7 @@ fun TremorGauge(
     size: Dp = 160.dp,
     strokeWidth: Dp = 12.dp
 ) {
+    val colors = TremorTheme.colors
     val targetScore = score?.coerceIn(0f, 100f) ?: 0f
     val animatedScore = remember { Animatable(0f) }
     val severity = TremorSeverityBand.fromScore(score)
@@ -68,7 +67,7 @@ fun TremorGauge(
 
             // Background track (240 degree sweep from 150 deg)
             drawArc(
-                color = Slate800,
+                color = colors.border,
                 startAngle = 150f,
                 sweepAngle = 240f,
                 useCenter = false,
@@ -98,7 +97,7 @@ fun TremorGauge(
                 )
 
                 drawLine(
-                    color = Slate700,
+                    color = colors.borderStrong,
                     start = start,
                     end = end,
                     strokeWidth = 2f,
@@ -138,13 +137,13 @@ fun TremorGauge(
                     text = String.format("%.0f", animatedScore.value),
                     fontSize = 32.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = Color.White
+                    color = colors.textPrimary
                 )
                 Text(
                     text = "RELATIVE INDEX",
                     fontSize = 8.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = Slate400,
+                    color = colors.textMuted,
                     letterSpacing = 1.sp
                 )
                 if (dominantHz != null && dominantHz > 0f) {
@@ -161,12 +160,12 @@ fun TremorGauge(
                     text = "--",
                     fontSize = 32.sp,
                     fontWeight = FontWeight.Light,
-                    color = Slate400
+                    color = colors.textMuted
                 )
                 Text(
                     text = "NOT CALIBRATED",
                     fontSize = 9.sp,
-                    color = Slate400,
+                    color = colors.textMuted,
                     letterSpacing = 1.sp
                 )
             }

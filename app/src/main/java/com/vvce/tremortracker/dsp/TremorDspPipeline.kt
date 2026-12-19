@@ -3,6 +3,7 @@ package com.vvce.tremortracker.dsp
 import com.vvce.tremortracker.data.model.SynchronizedImuSample
 import com.vvce.tremortracker.data.model.TremorClassification
 import com.vvce.tremortracker.data.model.TremorSeverityBand
+import kotlin.math.sqrt
 
 /**
  * End-to-end Digital Signal Processing pipeline for inertial sensor tremor assessment.
@@ -49,21 +50,39 @@ object TremorDspPipeline {
             )
         }
 
-        // Step 2: Uniform Resampling
-        val resampled = TimestampResampler.resampleMagnitude(samples, targetFs)
+        // Step 2: Uniform 3-Axis Resampling (with 20 Hz anti-aliasing if native rate > 60 Hz)
+        val resampled = TimestampResampler.resampleTriAxial(samples, targetFs)
 
-        // Step 3: Butterworth Filtering (Drift high-pass + 3-12 Hz bandpass)
+        // Step 3: Per-Axis Butterworth Filtering (0.5 Hz zero-mean drift removal + 3-12 Hz bandpass)
+        // Keeping X/Y/Z separate eliminates vector-magnitude rectification and preserves horizontal tremors.
         val filter = ButterworthFilter(samplingRateHz = resampled.samplingRateHz)
-        val filteredMagnitude = filter.process(resampled.values)
+        val dx = filter.removeGravityAndDriftZeroMean(resampled.accelX)
+        val fx = filter.filterTremorBand(dx)
+        val dy = filter.removeGravityAndDriftZeroMean(resampled.accelY)
+        val fy = filter.filterTremorBand(dy)
+        val dz = filter.removeGravityAndDriftZeroMean(resampled.accelZ)
+        val fz = filter.filterTremorBand(dz)
 
-        // Step 4: 5s / 50% Overlap Window Segmentation
-        val dspWindows = WindowSegmenter.segment(resampled, filteredMagnitude)
+        val filteredMagnitude = FloatArray(resampled.size) { i ->
+            val x = fx[i]
+            val y = fy[i]
+            val z = fz[i]
+            sqrt(x * x + y * y + z * z)
+        }
 
-        // Step 5: Window Feature Extraction & Baseline Classification
+        // Step 4: 5s / 50% Overlap Tri-Axial Window Segmentation
+        val dspWindows = WindowSegmenter.segmentTriAxial(resampled, dx, dy, dz, fx, fy, fz)
+
+        // Step 5: Window Feature Extraction (18-feature SO(3)-invariant vector) & Baseline Classification
         val windowResults = mutableListOf<WindowAnalysisResult>()
         for (w in dspWindows) {
-            val (features, _) = FeatureExtractor.extractFeatures(
-                filteredSignal = w.filteredSamples,
+            val (features, _) = FeatureExtractor.extractTriAxialFeatures(
+                dx = w.driftRemovedX,
+                dy = w.driftRemovedY,
+                dz = w.driftRemovedZ,
+                fx = w.filteredX,
+                fy = w.filteredY,
+                fz = w.filteredZ,
                 samplingRateHz = w.samplingRateHz,
                 personalBaselinePower = personalBaselinePower
             )
@@ -83,9 +102,14 @@ object TremorDspPipeline {
             )
         }
 
-        // Step 6: Session-Level Feature Extraction & PSD Spectrum
-        val (sessionFeatures, sessionPsd) = FeatureExtractor.extractFeatures(
-            filteredSignal = filteredMagnitude,
+        // Step 6: Session-Level 3-Axis Feature Extraction & Summed PSD Spectrum
+        val (sessionFeatures, sessionPsd) = FeatureExtractor.extractTriAxialFeatures(
+            dx = dx,
+            dy = dy,
+            dz = dz,
+            fx = fx,
+            fy = fy,
+            fz = fz,
             samplingRateHz = resampled.samplingRateHz,
             personalBaselinePower = personalBaselinePower
         )

@@ -62,12 +62,10 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.vvce.tremortracker.data.model.SynchronizedImuSample
 import com.vvce.tremortracker.data.model.TestType
 import com.vvce.tremortracker.dsp.SessionDspResult
 import com.vvce.tremortracker.ml.InferenceResult
 import com.vvce.tremortracker.ml.MlRuntimeState
-import com.vvce.tremortracker.sensor.SensorStatus
 import com.vvce.tremortracker.ui.components.LiveWaveformCanvas
 import com.vvce.tremortracker.ui.components.MetricCard
 import com.vvce.tremortracker.ui.components.ProtocolIllustration
@@ -75,17 +73,10 @@ import com.vvce.tremortracker.ui.components.SpectrumBarChart
 import com.vvce.tremortracker.ui.components.TremorSpikeReportCard
 import com.vvce.tremortracker.ui.theme.ClinicalTeal
 import com.vvce.tremortracker.ui.theme.ClinicalTealLight
-import com.vvce.tremortracker.ui.theme.ElectricCyan
 import com.vvce.tremortracker.ui.theme.SignalAmber
 import com.vvce.tremortracker.ui.theme.SignalCoral
 import com.vvce.tremortracker.ui.theme.SignalEmerald
-import com.vvce.tremortracker.ui.theme.Slate200
-import com.vvce.tremortracker.ui.theme.Slate400
-import com.vvce.tremortracker.ui.theme.Slate700
-import com.vvce.tremortracker.ui.theme.Slate800
-import com.vvce.tremortracker.ui.theme.Slate850
-import com.vvce.tremortracker.ui.theme.Slate900
-import com.vvce.tremortracker.ui.theme.Slate950
+import com.vvce.tremortracker.ui.theme.TremorTheme
 import com.vvce.tremortracker.ui.viewmodel.GuidedTestUiState
 import com.vvce.tremortracker.ui.viewmodel.MainViewModel
 import com.vvce.tremortracker.ui.viewmodel.TestPhase
@@ -98,8 +89,7 @@ fun GuidedTestScreen(
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.testUiState.collectAsState()
-    val liveWaveformSamples by viewModel.liveWaveformSamples.collectAsState()
-    val sensorStatus by viewModel.sensorStatus.collectAsState()
+    val hasAccelerometer = remember(viewModel) { viewModel.sensorManager.accelerometer != null }
     val haptic = LocalHapticFeedback.current
 
     LaunchedEffect(uiState.phase, uiState.countdownRemainingSeconds) {
@@ -119,7 +109,7 @@ fun GuidedTestScreen(
         AnimatedContent(
             targetState = uiState.phase,
             transitionSpec = {
-                fadeIn(animationSpec = tween(220)) togetherWith fadeOut(animationSpec = tween(180))
+                fadeIn(animationSpec = tween(150)) togetherWith fadeOut(animationSpec = tween(110))
             },
             label = "guided_test_phase"
         ) { phase ->
@@ -127,7 +117,7 @@ fun GuidedTestScreen(
                 TestPhase.PREPARATION -> {
                     PreparationView(
                         uiState = uiState,
-                        sensorStatus = sensorStatus,
+                        hasAccelerometer = hasAccelerometer,
                         onSelectProtocol = { viewModel.selectProtocol(it) },
                         onStartTest = { viewModel.startGuidedTest() }
                     )
@@ -143,8 +133,7 @@ fun GuidedTestScreen(
                 TestPhase.ACTIVE_RECORDING -> {
                     ActiveRecordingView(
                         uiState = uiState,
-                        liveSamples = liveWaveformSamples,
-                        samplingRateHz = sensorStatus.currentSamplingRateHz,
+                        viewModel = viewModel,
                         onCancel = { viewModel.cancelTest() }
                     )
                 }
@@ -179,10 +168,11 @@ fun GuidedTestScreen(
 @Composable
 private fun PreparationView(
     uiState: GuidedTestUiState,
-    sensorStatus: SensorStatus,
+    hasAccelerometer: Boolean,
     onSelectProtocol: (TestType) -> Unit,
     onStartTest: () -> Unit
 ) {
+    val colors = TremorTheme.colors
     val steps = when (uiState.selectedProtocol) {
         TestType.RESTING -> listOf(
             "Sit comfortably with your forearm resting on your lap or a flat table.",
@@ -213,7 +203,7 @@ private fun PreparationView(
                 Text(
                     text = "STANDARDIZED PROTOCOL",
                     style = MaterialTheme.typography.labelSmall,
-                    color = ElectricCyan,
+                    color = colors.brandBlue,
                     letterSpacing = 1.2.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -221,7 +211,7 @@ private fun PreparationView(
                     text = "Guided Assessment",
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White
+                    color = colors.textPrimary
                 )
             }
         }
@@ -232,8 +222,8 @@ private fun PreparationView(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
-                    .background(Slate900)
-                    .border(1.dp, Slate800, RoundedCornerShape(12.dp))
+                    .background(colors.surface)
+                    .border(1.dp, colors.border, RoundedCornerShape(12.dp))
                     .padding(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
@@ -269,8 +259,8 @@ private fun PreparationView(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
-                    .background(Slate900)
-                    .border(1.dp, Slate800, RoundedCornerShape(16.dp))
+                    .background(colors.surface)
+                    .border(1.dp, colors.border, RoundedCornerShape(16.dp))
                     .padding(16.dp)
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -282,19 +272,19 @@ private fun PreparationView(
                         Text(
                             text = uiState.selectedProtocol.displayName,
                             style = MaterialTheme.typography.titleLarge,
-                            color = Color.White
+                            color = colors.textPrimary
                         )
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(6.dp))
-                                .background(ClinicalTeal.copy(alpha = 0.18f))
+                                .background(ClinicalTeal.copy(alpha = 0.14f))
                                 .padding(horizontal = 8.dp, vertical = 3.dp)
                         ) {
                             Text(
                                 text = "${uiState.selectedProtocol.targetDurationSeconds} Seconds",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = ClinicalTealLight
+                                color = if (colors.isDark) ClinicalTealLight else ClinicalTeal
                             )
                         }
                     }
@@ -302,7 +292,7 @@ private fun PreparationView(
                     Text(
                         text = uiState.selectedProtocol.instruction,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = Slate200,
+                        color = colors.textSecondary,
                         lineHeight = 19.sp
                     )
 
@@ -316,7 +306,7 @@ private fun PreparationView(
         }
 
         // Hardware check alert if accelerometer missing
-        if (!sensorStatus.hasAccelerometer) {
+        if (!hasAccelerometer) {
             item {
                 Box(
                     modifier = Modifier
@@ -339,15 +329,15 @@ private fun PreparationView(
         item {
             Button(
                 onClick = onStartTest,
-                enabled = sensorStatus.hasAccelerometer,
+                enabled = hasAccelerometer,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(54.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = ClinicalTeal,
                     contentColor = Color.White,
-                    disabledContainerColor = Slate800,
-                    disabledContentColor = Slate400
+                    disabledContainerColor = colors.border,
+                    disabledContentColor = colors.textMuted
                 ),
                 shape = RoundedCornerShape(12.dp)
             ) {
@@ -371,6 +361,7 @@ private fun ProtocolTabButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val colors = TremorTheme.colors
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(8.dp))
@@ -384,12 +375,12 @@ private fun ProtocolTabButton(
                 text = title,
                 fontSize = 13.sp,
                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                color = if (isSelected) Color.White else Slate200
+                color = if (isSelected) Color.White else colors.textSecondary
             )
             Text(
                 text = subtitle,
                 fontSize = 10.sp,
-                color = if (isSelected) Color.White.copy(alpha = 0.9f) else Slate400
+                color = if (isSelected) Color.White.copy(alpha = 0.9f) else colors.textMuted
             )
         }
     }
@@ -397,6 +388,7 @@ private fun ProtocolTabButton(
 
 @Composable
 private fun InstructionStep(number: String, text: String) {
+    val colors = TremorTheme.colors
     Row(
         verticalAlignment = Alignment.Top,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -405,20 +397,20 @@ private fun InstructionStep(number: String, text: String) {
             modifier = Modifier
                 .size(22.dp)
                 .clip(CircleShape)
-                .background(ClinicalTeal.copy(alpha = 0.2f)),
+                .background(ClinicalTeal.copy(alpha = if (colors.isDark) 0.2f else 0.14f)),
             contentAlignment = Alignment.Center
         ) {
             Text(
                 text = number,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
-                color = ClinicalTealLight
+                color = if (colors.isDark) ClinicalTealLight else ClinicalTeal
             )
         }
         Text(
             text = text,
             style = MaterialTheme.typography.bodySmall,
-            color = Slate400,
+            color = colors.textMuted,
             lineHeight = 18.sp
         )
     }
@@ -426,6 +418,9 @@ private fun InstructionStep(number: String, text: String) {
 
 @Composable
 private fun CountdownView(seconds: Int, protocol: TestType) {
+    val colors = TremorTheme.colors
+    val trackColor = colors.border
+    val arcColor = colors.brandBlue
     val sweepFraction by animateFloatAsState(
         targetValue = (seconds.coerceIn(0, 3)) / 3f,
         label = "countdown_arc"
@@ -443,7 +438,7 @@ private fun CountdownView(seconds: Int, protocol: TestType) {
             Text(
                 text = "PREPARE • ${protocol.displayName.uppercase()}",
                 style = MaterialTheme.typography.labelSmall,
-                color = ElectricCyan,
+                color = colors.brandBlue,
                 letterSpacing = 1.6.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -455,14 +450,14 @@ private fun CountdownView(seconds: Int, protocol: TestType) {
                 Canvas(modifier = Modifier.matchParentSize()) {
                     val stroke = 8.dp.toPx()
                     drawArc(
-                        color = Slate800,
+                        color = trackColor,
                         startAngle = 0f,
                         sweepAngle = 360f,
                         useCenter = false,
                         style = Stroke(width = stroke, cap = StrokeCap.Round)
                     )
                     drawArc(
-                        color = ClinicalTealLight,
+                        color = arcColor,
                         startAngle = -90f,
                         sweepAngle = 360f * sweepFraction,
                         useCenter = false,
@@ -473,14 +468,14 @@ private fun CountdownView(seconds: Int, protocol: TestType) {
                     text = seconds.toString(),
                     fontSize = 58.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = Color.White
+                    color = colors.textPrimary
                 )
             }
 
             Text(
                 text = "Assume posture and hold steady…",
                 style = MaterialTheme.typography.bodyLarge,
-                color = Slate200
+                color = colors.textSecondary
             )
         }
     }
@@ -489,10 +484,12 @@ private fun CountdownView(seconds: Int, protocol: TestType) {
 @Composable
 private fun ActiveRecordingView(
     uiState: GuidedTestUiState,
-    liveSamples: List<SynchronizedImuSample>,
-    samplingRateHz: Float,
+    viewModel: MainViewModel,
     onCancel: () -> Unit
 ) {
+    val colors = TremorTheme.colors
+    val sensorStatus by viewModel.sensorStatus.collectAsState()
+    val samplingRateHz = sensorStatus.currentSamplingRateHz
     val progress by animateFloatAsState(
         targetValue = (uiState.totalTestDurationSeconds - uiState.testRemainingSeconds) /
             uiState.totalTestDurationSeconds.coerceAtLeast(1).toFloat(),
@@ -521,12 +518,12 @@ private fun ActiveRecordingView(
                 Text(
                     text = uiState.selectedProtocol.displayName,
                     style = MaterialTheme.typography.titleLarge,
-                    color = Color.White
+                    color = colors.textPrimary
                 )
             }
 
             IconButton(onClick = onCancel) {
-                Icon(Icons.Default.Close, contentDescription = "Cancel", tint = Slate400)
+                Icon(Icons.Default.Close, contentDescription = "Cancel", tint = colors.textMuted)
             }
         }
 
@@ -539,7 +536,10 @@ private fun ActiveRecordingView(
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(8.dp))
-                    .background(Color(0xFF064E3B).copy(alpha = 0.7f))
+                    .background(
+                        if (colors.isDark) Color(0xFF064E3B).copy(alpha = 0.7f)
+                        else SignalEmerald.copy(alpha = 0.12f)
+                    )
                     .border(1.dp, SignalEmerald.copy(alpha = 0.7f), RoundedCornerShape(8.dp))
                     .padding(horizontal = 10.dp, vertical = 5.dp)
             ) {
@@ -570,7 +570,7 @@ private fun ActiveRecordingView(
                 text = "${uiState.samplesCollectedCount} frames captured",
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Medium,
-                color = Slate200
+                color = colors.textSecondary
             )
         }
 
@@ -583,12 +583,12 @@ private fun ActiveRecordingView(
                 Text(
                     text = "${uiState.testRemainingSeconds}s remaining",
                     style = MaterialTheme.typography.labelSmall,
-                    color = Slate200
+                    color = colors.textSecondary
                 )
                 Text(
                     text = "${(progress * 100).toInt()}%",
                     style = MaterialTheme.typography.labelSmall,
-                    color = ElectricCyan,
+                    color = colors.brandBlue,
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -598,14 +598,14 @@ private fun ActiveRecordingView(
                     .fillMaxWidth()
                     .height(8.dp)
                     .clip(RoundedCornerShape(4.dp)),
-                color = ClinicalTealLight,
-                trackColor = Slate800
+                color = colors.brandBlue,
+                trackColor = colors.border
             )
         }
 
-        // Real-Time Waveform Oscilloscope
-        LiveWaveformCanvas(
-            samples = liveSamples,
+        // Real-Time Waveform Oscilloscope (scoped collection isolates 30 FPS redraws to Canvas alone)
+        ActiveRecordingWaveform(
+            viewModel = viewModel,
             modifier = Modifier.weight(1f)
         )
 
@@ -621,7 +621,20 @@ private fun ActiveRecordingView(
 }
 
 @Composable
+private fun ActiveRecordingWaveform(
+    viewModel: MainViewModel,
+    modifier: Modifier = Modifier
+) {
+    val liveSamples by viewModel.liveWaveformSamples.collectAsState()
+    LiveWaveformCanvas(
+        samples = liveSamples,
+        modifier = modifier
+    )
+}
+
+@Composable
 private fun AnalyzingView(sampleCount: Int, protocol: TestType) {
+    val colors = TremorTheme.colors
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -634,26 +647,26 @@ private fun AnalyzingView(sampleCount: Int, protocol: TestType) {
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(16.dp))
-                .background(Slate900)
-                .border(1.dp, Slate800, RoundedCornerShape(16.dp))
+                .background(colors.surface)
+                .border(1.dp, colors.border, RoundedCornerShape(16.dp))
                 .padding(24.dp)
         ) {
             CircularProgressIndicator(
-                color = ClinicalTealLight,
-                trackColor = Slate800,
+                color = colors.brandBlue,
+                trackColor = colors.border,
                 strokeWidth = 4.dp,
                 modifier = Modifier.size(48.dp)
             )
             Text(
                 text = "Analyzing Signal…",
                 style = MaterialTheme.typography.headlineSmall,
-                color = Color.White,
+                color = colors.textPrimary,
                 fontWeight = FontWeight.Bold
             )
             Text(
                 text = "Running Butterworth filtering, Welch PSD, and 5s window ONNX evaluation on $sampleCount samples (${protocol.displayName}).",
                 style = MaterialTheme.typography.bodySmall,
-                color = Slate400,
+                color = colors.textMuted,
                 lineHeight = 18.sp
             )
         }
@@ -665,6 +678,7 @@ private fun InconclusiveTrialView(
     uiState: GuidedTestUiState,
     onRetry: () -> Unit
 ) {
+    val colors = TremorTheme.colors
     val quality = uiState.streamQuality
     Box(
         modifier = Modifier
@@ -678,7 +692,7 @@ private fun InconclusiveTrialView(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(16.dp))
-                .background(Slate900)
+                .background(colors.surface)
                 .border(1.dp, SignalCoral.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
                 .padding(20.dp)
         ) {
@@ -692,13 +706,13 @@ private fun InconclusiveTrialView(
             Text(
                 text = "Trial Inconclusive",
                 style = MaterialTheme.typography.headlineSmall,
-                color = Color.White
+                color = colors.textPrimary
             )
 
             Text(
                 text = uiState.inconclusiveReason,
                 style = MaterialTheme.typography.bodyMedium,
-                color = Slate200,
+                color = colors.textSecondary,
                 lineHeight = 20.sp
             )
 
@@ -707,7 +721,8 @@ private fun InconclusiveTrialView(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(10.dp))
-                        .background(Slate950)
+                        .background(colors.surfaceInset)
+                        .border(1.dp, colors.border, RoundedCornerShape(10.dp))
                         .padding(10.dp),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -720,7 +735,10 @@ private fun InconclusiveTrialView(
 
             Button(
                 onClick = onRetry,
-                colors = ButtonDefaults.buttonColors(containerColor = ClinicalTeal),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = ClinicalTeal,
+                    contentColor = Color.White
+                ),
                 shape = RoundedCornerShape(10.dp)
             ) {
                 Text("Retry Protocol Trial", fontWeight = FontWeight.Bold)
@@ -736,6 +754,7 @@ private fun ResultSummaryView(
     onSaveSession: () -> Unit,
     onDiscard: () -> Unit
 ) {
+    val colors = TremorTheme.colors
     val quality = uiState.streamQuality
     val dsp = uiState.dspResult
     var showTechDetails by remember { mutableStateOf(false) }
@@ -769,12 +788,12 @@ private fun ResultSummaryView(
                             text = "Assessment Complete",
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold,
-                            color = Color.White
+                            color = colors.textPrimary
                         )
                         Text(
                             text = "${uiState.selectedProtocol.displayName} • ${uiState.selectedProtocol.targetDurationSeconds}s",
                             style = MaterialTheme.typography.labelSmall,
-                            color = ElectricCyan
+                            color = colors.brandBlue
                         )
                     }
                 }
@@ -828,7 +847,7 @@ private fun ResultSummaryView(
                     Text(
                         text = "KINEMATIC FEATURES",
                         style = MaterialTheme.typography.labelSmall,
-                        color = Slate400,
+                        color = colors.textMuted,
                         letterSpacing = 1.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -850,7 +869,7 @@ private fun ResultSummaryView(
                             title = "Power Ratio",
                             value = dsp.tremorBandPowerRatio?.takeIf { it.isFinite() }?.let { String.format(Locale.US, "%.0f%%", it * 100f) } ?: "--",
                             subtitle = "3–8 / Total",
-                            accentColor = ElectricCyan,
+                            accentColor = colors.brandBlue,
                             modifier = Modifier.weight(1f)
                         )
                         MetricCard(
@@ -892,8 +911,8 @@ private fun ResultSummaryView(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp))
-                    .background(Slate900)
-                    .border(1.dp, Slate800, RoundedCornerShape(14.dp))
+                    .background(colors.surface)
+                    .border(1.dp, colors.border, RoundedCornerShape(14.dp))
                     .padding(14.dp)
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -911,20 +930,20 @@ private fun ResultSummaryView(
                             Icon(
                                 imageVector = Icons.Default.Info,
                                 contentDescription = null,
-                                tint = ElectricCyan,
+                                tint = colors.brandBlue,
                                 modifier = Modifier.size(16.dp)
                             )
                             Text(
                                 text = "Capture Quality & Pipeline Details",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold,
-                                color = Slate200
+                                color = colors.textSecondary
                             )
                         }
                         Icon(
                             imageVector = if (showTechDetails) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                             contentDescription = "Toggle details",
-                            tint = Slate400,
+                            tint = colors.textMuted,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -952,7 +971,7 @@ private fun ResultSummaryView(
                                     title = "Gyroscope",
                                     value = if ((quality?.gyroPairedCount ?: 0) > 0) "Paired" else "Absent",
                                     subtitle = "${quality?.gyroPairedCount ?: 0} frames",
-                                    accentColor = if ((quality?.gyroPairedCount ?: 0) > 0) SignalEmerald else Slate400,
+                                    accentColor = if ((quality?.gyroPairedCount ?: 0) > 0) SignalEmerald else colors.textMuted,
                                     modifier = Modifier.weight(1f)
                                 )
                             }
@@ -969,7 +988,7 @@ private fun ResultSummaryView(
                             Text(
                                 text = pipelineDesc,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = Slate400,
+                                color = colors.textMuted,
                                 lineHeight = 16.sp
                             )
                         }
@@ -986,12 +1005,12 @@ private fun ResultSummaryView(
                 label = { Text("Session Notes (optional)") },
                 modifier = Modifier.fillMaxWidth(),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = ClinicalTealLight,
-                    unfocusedBorderColor = Slate700,
-                    focusedLabelColor = ClinicalTealLight,
-                    unfocusedLabelColor = Slate400,
-                    focusedTextColor = Color.White,
-                    unfocusedTextColor = Slate200
+                    focusedBorderColor = colors.brandBlue,
+                    unfocusedBorderColor = colors.borderStrong,
+                    focusedLabelColor = colors.brandBlue,
+                    unfocusedLabelColor = colors.textMuted,
+                    focusedTextColor = colors.textPrimary,
+                    unfocusedTextColor = colors.textSecondary
                 ),
                 shape = RoundedCornerShape(12.dp)
             )
@@ -1037,21 +1056,22 @@ private fun CohortScreeningCard(
     runtimeState: MlRuntimeState,
     onnxRes: InferenceResult?
 ) {
+    val colors = TremorTheme.colors
     var showMlInfo by remember { mutableStateOf(false) }
     val cardBorderColor = when {
         runtimeState == MlRuntimeState.COMPLETED && onnxRes is InferenceResult.Success -> {
             if (onnxRes.predictedClassIndex == 1) SignalCoral.copy(alpha = 0.55f) else SignalEmerald.copy(alpha = 0.55f)
         }
         runtimeState == MlRuntimeState.ERROR || onnxRes is InferenceResult.ExecutionError -> SignalCoral.copy(alpha = 0.55f)
-        runtimeState == MlRuntimeState.PROCESSING -> ElectricCyan.copy(alpha = 0.55f)
-        else -> Slate800
+        runtimeState == MlRuntimeState.PROCESSING -> colors.brandBlue.copy(alpha = 0.55f)
+        else -> colors.border
     }
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(Slate900)
+            .background(colors.surface)
             .border(1.dp, cardBorderColor, RoundedCornerShape(16.dp))
             .padding(16.dp)
     ) {
@@ -1072,8 +1092,8 @@ private fun CohortScreeningCard(
                         color = when (runtimeState) {
                             MlRuntimeState.COMPLETED -> if (onnxRes is InferenceResult.Success && onnxRes.predictedClassIndex == 1) SignalCoral else SignalEmerald
                             MlRuntimeState.ERROR -> SignalCoral
-                            MlRuntimeState.PROCESSING -> ElectricCyan
-                            else -> Slate200
+                            MlRuntimeState.PROCESSING -> colors.brandBlue
+                            else -> colors.textSecondary
                         },
                         letterSpacing = 1.sp,
                         fontWeight = FontWeight.Bold
@@ -1085,7 +1105,7 @@ private fun CohortScreeningCard(
                         Icon(
                             imageVector = Icons.Default.Info,
                             contentDescription = "About cohort model",
-                            tint = ElectricCyan,
+                            tint = colors.brandBlue,
                             modifier = Modifier.size(16.dp)
                         )
                     }
@@ -1093,8 +1113,8 @@ private fun CohortScreeningCard(
 
                 val (badgeBg, badgeFg, badgeText) = when (runtimeState) {
                     MlRuntimeState.COMPLETED -> Triple(SignalEmerald.copy(alpha = 0.16f), SignalEmerald, "Completed")
-                    MlRuntimeState.PROCESSING -> Triple(ElectricCyan.copy(alpha = 0.16f), ElectricCyan, "Processing")
-                    MlRuntimeState.LOADED -> Triple(Slate800, Slate200, "Ready")
+                    MlRuntimeState.PROCESSING -> Triple(colors.brandBlue.copy(alpha = 0.16f), colors.brandBlue, "Processing")
+                    MlRuntimeState.LOADED -> Triple(colors.border, colors.textSecondary, "Ready")
                     MlRuntimeState.NOT_LOADED -> Triple(SignalAmber.copy(alpha = 0.16f), SignalAmber, "Not Loaded")
                     MlRuntimeState.ERROR -> Triple(SignalCoral.copy(alpha = 0.16f), SignalCoral, "Error")
                 }
@@ -1140,7 +1160,7 @@ private fun CohortScreeningCard(
                                 "Matches steady or voluntary motion"
                             },
                             fontSize = 11.sp,
-                            color = Slate400
+                            color = colors.textMuted
                         )
                     }
 
@@ -1168,7 +1188,8 @@ private fun CohortScreeningCard(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(Slate950)
+                                .background(colors.surfaceInset)
+                                .border(1.dp, colors.border, RoundedCornerShape(10.dp))
                                 .padding(10.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
@@ -1177,7 +1198,7 @@ private fun CohortScreeningCard(
                                     .fillMaxWidth()
                                     .height(7.dp)
                                     .clip(RoundedCornerShape(4.dp))
-                                    .background(Slate800)
+                                    .background(colors.border)
                             ) {
                                 if (p0 > 0f) {
                                     Box(
@@ -1203,13 +1224,13 @@ private fun CohortScreeningCard(
                                 Text(
                                     text = "Control / Low Risk: ${String.format(Locale.US, "%.1f%%", p0 * 100f)}",
                                     fontSize = 11.sp,
-                                    color = if (!isElevated) SignalEmerald else Slate400,
+                                    color = if (!isElevated) SignalEmerald else colors.textMuted,
                                     fontWeight = if (!isElevated) FontWeight.Bold else FontWeight.Normal
                                 )
                                 Text(
                                     text = "Elevated Risk: ${String.format(Locale.US, "%.1f%%", p1 * 100f)}",
                                     fontSize = 11.sp,
-                                    color = if (isElevated) SignalCoral else Slate400,
+                                    color = if (isElevated) SignalCoral else colors.textMuted,
                                     fontWeight = if (isElevated) FontWeight.Bold else FontWeight.Normal
                                 )
                             }
@@ -1220,7 +1241,7 @@ private fun CohortScreeningCard(
                 Text(
                     text = "Evaluating 5-second sliding windows…",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = ElectricCyan
+                    color = colors.brandBlue
                 )
             } else if (runtimeState == MlRuntimeState.ERROR || onnxRes is InferenceResult.ExecutionError) {
                 val msg = (onnxRes as? InferenceResult.ExecutionError)?.message ?: "ML model evaluation encountered an error."
@@ -1233,7 +1254,7 @@ private fun CohortScreeningCard(
                 Text(
                     text = "Cohort ONNX model not loaded. Showing deterministic DSP metrics only.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = Slate400
+                    color = colors.textMuted
                 )
             }
 
@@ -1242,7 +1263,8 @@ private fun CohortScreeningCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(10.dp))
-                        .background(Slate850)
+                        .background(colors.surfaceElevated)
+                        .border(1.dp, colors.border, RoundedCornerShape(10.dp))
                         .padding(10.dp)
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1253,14 +1275,14 @@ private fun CohortScreeningCard(
                             Text(
                                 text = "Aggregated ${onnxRes.elevatedWindowsCount}/${onnxRes.windowCount} elevated 5s windows ($windowPct%) • ${onnxRes.executionTimeMs} ms",
                                 fontSize = 11.sp,
-                                color = ElectricCyan,
+                                color = colors.brandBlue,
                                 fontWeight = FontWeight.Medium
                             )
                         }
                         Text(
                             text = "Compares your movement against an offline research model trained on real clinical recordings. Vigorous or random shaking usually looks like voluntary movement (Low Risk), whereas subtle steady 4–6 Hz shaking matches Elevated Tremor Risk. Not a medical diagnosis.",
                             fontSize = 11.sp,
-                            color = Slate200,
+                            color = colors.textSecondary,
                             lineHeight = 16.sp
                         )
                     }
@@ -1272,6 +1294,7 @@ private fun CohortScreeningCard(
 
 @Composable
 private fun AnalysisSummaryCard(dsp: SessionDspResult?) {
+    val colors = TremorTheme.colors
     var showDetails by remember { mutableStateOf(false) }
     val valid = dsp?.validation?.isValid == true
     val hasUsableMetric = dsp?.let {
@@ -1290,8 +1313,8 @@ private fun AnalysisSummaryCard(dsp: SessionDspResult?) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(Slate900)
-            .border(1.dp, Slate800, RoundedCornerShape(16.dp))
+            .background(colors.surface)
+            .border(1.dp, colors.border, RoundedCornerShape(16.dp))
             .padding(16.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1304,7 +1327,7 @@ private fun AnalysisSummaryCard(dsp: SessionDspResult?) {
                     text = "DSP Signal Summary",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White
+                    color = colors.textPrimary
                 )
                 IconButton(
                     onClick = { showDetails = !showDetails },
@@ -1313,7 +1336,7 @@ private fun AnalysisSummaryCard(dsp: SessionDspResult?) {
                     Icon(
                         imageVector = Icons.Default.Info,
                         contentDescription = "About analysis results",
-                        tint = ElectricCyan,
+                        tint = colors.brandBlue,
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -1339,7 +1362,8 @@ private fun AnalysisSummaryCard(dsp: SessionDspResult?) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(10.dp))
-                        .background(Slate950)
+                        .background(colors.surfaceInset)
+                        .border(1.dp, colors.border, RoundedCornerShape(10.dp))
                         .padding(12.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -1368,13 +1392,14 @@ private fun AnalysisSummaryCard(dsp: SessionDspResult?) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(10.dp))
-                        .background(Slate850)
+                        .background(colors.surfaceElevated)
+                        .border(1.dp, colors.border, RoundedCornerShape(10.dp))
                         .padding(10.dp)
                 ) {
                     Text(
                         text = "Shows whether your movement during this test looked steady, rhythmic, or irregular. Relative index says 'Not calibrated' until a personal baseline calibration is added.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = Slate200,
+                        color = colors.textSecondary,
                         lineHeight = 16.sp
                     )
                 }
@@ -1389,13 +1414,14 @@ private fun SummaryValue(
     value: String,
     modifier: Modifier = Modifier
 ) {
+    val colors = TremorTheme.colors
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = Slate400)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
         Text(
             value,
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.SemiBold,
-            color = Color.White
+            color = colors.textPrimary
         )
     }
 }

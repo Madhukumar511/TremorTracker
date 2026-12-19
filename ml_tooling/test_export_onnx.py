@@ -26,8 +26,8 @@ def tensor(name, element_type, shape):
     )
 
 
-def model(output_names=("label", "probabilities"), probability_shape=(None, 2)):
-    inputs = [tensor("float_input", 1, (None, 6))]
+def model(output_names=("label", "probabilities"), probability_shape=(None, 2), feature_count=18):
+    inputs = [tensor("float_input", 1, (None, feature_count))]
     outputs = [
         tensor(output_names[0], 7, (None,)),
         tensor(output_names[1], 1, probability_shape),
@@ -56,6 +56,14 @@ class ExportContractTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_model_contract(
                 model(probability_shape=(None, 5)),
+                SimpleNamespace(TensorProto=TensorProto),
+                expected_classes=2,
+            )
+
+    def test_rejects_legacy_6_feature_input_shape(self):
+        with self.assertRaises(ValueError):
+            validate_model_contract(
+                model(feature_count=6),
                 SimpleNamespace(TensorProto=TensorProto),
                 expected_classes=2,
             )

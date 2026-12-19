@@ -12,6 +12,27 @@ class TremorRepository(
 ) {
     fun getAllSessions(): Flow<List<TestSessionEntity>> = dao.getAllSessions()
 
+    fun getSessionsForUser(userId: String): Flow<List<TestSessionEntity>> =
+        dao.getSessionsForUser(userId)
+
+    fun getLatestSessionForUser(userId: String): Flow<TestSessionEntity?> =
+        dao.getLatestSessionForUser(userId)
+
+    fun getSessionCountForUser(userId: String): Flow<Int> =
+        dao.getSessionCountForUser(userId)
+
+    fun getAverageTremorIndexForUser(userId: String, testType: TestType): Flow<Float?> =
+        dao.getAverageTremorIndexForUser(userId, testType)
+
+    suspend fun getSessionsSnapshotForUser(userId: String): List<TestSessionEntity> =
+        dao.getSessionsSnapshotForUser(userId)
+
+    suspend fun claimUnownedSessions(userId: String) =
+        dao.claimUnownedSessions(userId)
+
+    suspend fun deleteForeignSessions(userId: String) =
+        dao.deleteForeignSessions(userId)
+
     fun getLatestSession(): Flow<TestSessionEntity?> = dao.getLatestSession()
 
     fun getSessionCount(): Flow<Int> = dao.getSessionCount()
@@ -43,6 +64,10 @@ class TremorRepository(
 
     suspend fun getRawRecordsForSession(sessionId: Long): List<RawSensorRecordEntity> =
         dao.getRawRecordsForSession(sessionId)
+
+    suspend fun getSessionById(id: Long): TestSessionEntity? = dao.getSessionById(id)
+
+    suspend fun updateRemoteId(id: Long, remoteId: String) = dao.updateRemoteId(id, remoteId)
 
     suspend fun deleteSession(id: Long) = dao.deleteSession(id)
 

@@ -5,6 +5,9 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.os.Handler
+import android.os.HandlerThread
+import android.os.Process
 import com.vvce.tremortracker.data.model.RawSensorEvent
 import com.vvce.tremortracker.data.model.SynchronizedImuSample
 import kotlinx.coroutines.channels.BufferOverflow
@@ -88,6 +91,21 @@ class SensorDataManager(context: Context) : SensorEventListener {
     @Volatile
     private var activeHighRate = false
 
+    // Background HandlerThread so 50-400 Hz sensor interrupts never run on the Main UI thread
+    private val sensorControlLock = Any()
+    private var sensorThread: HandlerThread? = null
+    private var sensorHandler: Handler? = null
+
+    private fun getOrCreateSensorHandler(): Handler {
+        val existing = sensorHandler
+        if (existing != null && sensorThread?.isAlive == true) return existing
+        val thread = HandlerThread("ImuSensorThread", Process.THREAD_PRIORITY_MORE_FAVORABLE).apply {
+            start()
+        }
+        sensorThread = thread
+        return Handler(thread.looper).also { sensorHandler = it }
+    }
+
     private fun buildInitialStatus(): SensorStatus {
         return SensorStatus(
             hasAccelerometer = accelerometer != null,
@@ -126,9 +144,9 @@ class SensorDataManager(context: Context) : SensorEventListener {
      * Idempotent when already sampling at the requested rate to avoid redundant IPC calls.
      * Only sets isSampling = true if hardware is present and registration succeeds.
      */
-    fun startListening(highRate: Boolean = false): Boolean {
+    fun startListening(highRate: Boolean = false): Boolean = synchronized(sensorControlLock) {
         if (_sensorStatus.value.isSampling && activeHighRate == highRate) {
-            return true
+            return@synchronized true
         }
         if (_sensorStatus.value.isSampling) {
             sensorManager.unregisterListener(this)
@@ -136,7 +154,7 @@ class SensorDataManager(context: Context) : SensorEventListener {
 
         val accel = accelerometer ?: run {
             _sensorStatus.value = _sensorStatus.value.copy(isSampling = false)
-            return false
+            return@synchronized false
         }
 
         val delayUs = if (highRate) {
@@ -146,14 +164,15 @@ class SensorDataManager(context: Context) : SensorEventListener {
             SensorManager.SENSOR_DELAY_GAME
         }
 
-        val accelSuccess = sensorManager.registerListener(this, accel, delayUs)
+        val handler = getOrCreateSensorHandler()
+        val accelSuccess = sensorManager.registerListener(this, accel, delayUs, handler)
         if (!accelSuccess) {
             _sensorStatus.value = _sensorStatus.value.copy(isSampling = false)
-            return false
+            return@synchronized false
         }
 
         gyroscope?.let {
-            sensorManager.registerListener(this, it, delayUs)
+            sensorManager.registerListener(this, it, delayUs, handler)
         }
 
         activeHighRate = highRate
@@ -161,14 +180,14 @@ class SensorDataManager(context: Context) : SensorEventListener {
         lastRateCalcTimeNs = 0L
         lastReportedRateHz = 0f
         _sensorStatus.value = _sensorStatus.value.copy(isSampling = true)
-        return true
+        true
     }
 
     /**
      * Unregisters hardware listeners to conserve battery when idle or backgrounded.
      */
-    fun stopListening() {
-        if (!_sensorStatus.value.isSampling) return
+    fun stopListening() = synchronized(sensorControlLock) {
+        if (!_sensorStatus.value.isSampling) return@synchronized
         sensorManager.unregisterListener(this)
         sampleCounter = 0
         lastRateCalcTimeNs = 0L
@@ -177,6 +196,13 @@ class SensorDataManager(context: Context) : SensorEventListener {
             isSampling = false,
             currentSamplingRateHz = 0f
         )
+    }
+
+    fun release() = synchronized(sensorControlLock) {
+        stopListening()
+        sensorHandler = null
+        sensorThread?.quitSafely()
+        sensorThread = null
     }
 
     /**
@@ -413,7 +439,9 @@ class SensorDataManager(context: Context) : SensorEventListener {
                     sampleCounter = 0
                 }
 
-                _liveSamples.tryEmit(sample)
+                if (_liveSamples.subscriptionCount.value > 0) {
+                    _liveSamples.tryEmit(sample)
+                }
             }
         }
     }

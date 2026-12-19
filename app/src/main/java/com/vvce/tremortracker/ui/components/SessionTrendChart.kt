@@ -54,12 +54,7 @@ import com.vvce.tremortracker.ui.theme.ClinicalTeal
 import com.vvce.tremortracker.ui.theme.ClinicalTealLight
 import com.vvce.tremortracker.ui.theme.ElectricCyan
 import com.vvce.tremortracker.ui.theme.SignalCoral
-import com.vvce.tremortracker.ui.theme.Slate200
-import com.vvce.tremortracker.ui.theme.Slate400
-import com.vvce.tremortracker.ui.theme.Slate800
-import com.vvce.tremortracker.ui.theme.Slate850
-import com.vvce.tremortracker.ui.theme.Slate900
-import com.vvce.tremortracker.ui.theme.Slate950
+import com.vvce.tremortracker.ui.theme.TremorTheme
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -89,6 +84,7 @@ fun SessionTrendChart(
     modifier: Modifier = Modifier,
     onStartAssessment: (() -> Unit)? = null
 ) {
+    val colors = TremorTheme.colors
     var selectedFilter by remember { mutableStateOf<TestType?>(null) }
     val filteredInput = remember(sessions, selectedFilter) {
         if (selectedFilter == null) sessions else sessions.filter { it.testType == selectedFilter }
@@ -101,9 +97,9 @@ fun SessionTrendChart(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(Slate900)
-            .border(1.dp, Slate800, RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(18.dp))
+            .background(colors.surface)
+            .border(1.dp, colors.border, RoundedCornerShape(18.dp))
             .padding(16.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -117,7 +113,7 @@ fun SessionTrendChart(
                         text = "Movement Trend",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
-                        color = Color.White
+                        color = colors.textPrimary
                     )
                     Text(
                         text = if (points.isNotEmpty()) {
@@ -126,7 +122,7 @@ fun SessionTrendChart(
                             "Tracks shaking strength over your saved tests"
                         },
                         style = MaterialTheme.typography.labelSmall,
-                        color = Slate400
+                        color = colors.textMuted
                     )
                 }
                 IconButton(
@@ -136,7 +132,7 @@ fun SessionTrendChart(
                     Icon(
                         imageVector = Icons.Default.Info,
                         contentDescription = "About movement trend",
-                        tint = ElectricCyan,
+                        tint = colors.brandBlue,
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -159,13 +155,13 @@ fun SessionTrendChart(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(10.dp))
-                        .background(Slate850)
+                        .background(colors.surfaceElevated)
                         .padding(10.dp)
                 ) {
                     Text(
                         text = "Shows how strong your hand shaking (3–8 times per second) was in recent tests. Higher points mean stronger rhythmic motion, not a medical diagnosis.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = Slate200,
+                        color = colors.textSecondary,
                         lineHeight = 17.sp
                     )
                 }
@@ -177,8 +173,8 @@ fun SessionTrendChart(
                         .fillMaxWidth()
                         .height(132.dp)
                         .clip(RoundedCornerShape(12.dp))
-                        .background(Slate950)
-                        .border(1.dp, Slate800, RoundedCornerShape(12.dp)),
+                        .background(colors.surfaceInset)
+                        .border(1.dp, colors.border, RoundedCornerShape(12.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     val emptyDash = remember { PathEffect.dashPathEffect(floatArrayOf(8f, 8f), 0f) }
@@ -186,7 +182,7 @@ fun SessionTrendChart(
                         for (i in 1..3) {
                             val y = size.height * (i / 4f)
                             drawLine(
-                                color = Slate800,
+                                color = colors.border,
                                 start = Offset(12.dp.toPx(), y),
                                 end = Offset(size.width - 12.dp.toPx(), y),
                                 strokeWidth = 1f,
@@ -207,13 +203,13 @@ fun SessionTrendChart(
                             },
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
-                            color = Slate200,
+                            color = colors.textPrimary,
                             textAlign = TextAlign.Center
                         )
                         Text(
                             text = "Complete and save a guided test to see your trend here.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = Slate400,
+                            color = colors.textMuted,
                             textAlign = TextAlign.Center
                         )
                         if (onStartAssessment != null) {
@@ -221,8 +217,8 @@ fun SessionTrendChart(
                                 modifier = Modifier
                                     .padding(top = 6.dp)
                                     .clip(RoundedCornerShape(20.dp))
-                                    .background(ClinicalTeal.copy(alpha = 0.20f))
-                                    .border(1.dp, ClinicalTealLight.copy(alpha = 0.6f), RoundedCornerShape(20.dp))
+                                    .background(colors.brandBlue.copy(alpha = 0.14f))
+                                    .border(1.dp, colors.brandBlue.copy(alpha = 0.45f), RoundedCornerShape(20.dp))
                                     .clickable { onStartAssessment() }
                                     .padding(horizontal = 14.dp, vertical = 6.dp)
                             ) {
@@ -230,7 +226,7 @@ fun SessionTrendChart(
                                     text = "Start Assessment →",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = ClinicalTealLight
+                                    color = colors.brandBlue
                                 )
                             }
                         }
@@ -260,15 +256,17 @@ fun SessionTrendChart(
                 val clampedIdx = selectedIndex.coerceIn(0, points.lastIndex)
                 val selectedSession = points[clampedIdx]
                 val selectedColor = protocolColor(selectedSession.testType)
-                val timeFormatted = SimpleDateFormat("MMM d, HH:mm", Locale.getDefault())
-                    .format(Date(selectedSession.timestamp))
+                val timeFormatted = remember(selectedSession.timestamp) {
+                    SimpleDateFormat("MMM d, HH:mm", Locale.getDefault())
+                        .format(Date(selectedSession.timestamp))
+                }
 
                 // Selected point readout pill
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(10.dp))
-                        .background(Slate950)
+                        .background(colors.surfaceInset)
                         .border(1.dp, selectedColor.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -282,7 +280,7 @@ fun SessionTrendChart(
                             text = "${selectedSession.testType.displayName} • $timeFormatted",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = Slate200,
+                            color = colors.textPrimary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -292,7 +290,7 @@ fun SessionTrendChart(
                                 ?.let { String.format(Locale.US, "Speed: %.1f Hz", it) }
                                 ?: "Speed unavailable",
                             fontSize = 11.sp,
-                            color = Slate400,
+                            color = colors.textMuted,
                             maxLines = 1
                         )
                     }
@@ -317,7 +315,7 @@ fun SessionTrendChart(
                             "High: ${formatBandPowerReadable(rawMax)}"
                         },
                         fontSize = 10.sp,
-                        color = Slate400
+                        color = colors.textMuted
                     )
                     Text(
                         text = if (isSingleOrFlat) {
@@ -326,7 +324,7 @@ fun SessionTrendChart(
                             "Low: ${formatBandPowerReadable(rawMin)} (m/s²)²"
                         },
                         fontSize = 10.sp,
-                        color = Slate400
+                        color = colors.textMuted
                     )
                 }
 
@@ -354,8 +352,8 @@ fun SessionTrendChart(
                         .fillMaxWidth()
                         .height(140.dp)
                         .clip(RoundedCornerShape(12.dp))
-                        .background(Slate950)
-                        .border(1.dp, Slate800, RoundedCornerShape(12.dp))
+                        .background(colors.surfaceInset)
+                        .border(1.dp, colors.border, RoundedCornerShape(12.dp))
                         .padding(horizontal = 8.dp, vertical = 8.dp)
                 ) {
                     Canvas(
@@ -394,7 +392,7 @@ fun SessionTrendChart(
                         for (g in 0..2) {
                             val gy = vPad + (usableHeight * g / 2f)
                             drawLine(
-                                color = Slate800,
+                                color = colors.border,
                                 start = Offset(0f, gy),
                                 end = Offset(size.width, gy),
                                 strokeWidth = 1f,
@@ -492,7 +490,7 @@ fun SessionTrendChart(
                                     center = point
                                 )
                                 drawCircle(
-                                    color = Slate950,
+                                    color = colors.surfaceInset,
                                     radius = 2.2.dp.toPx(),
                                     center = point
                                 )
@@ -503,7 +501,7 @@ fun SessionTrendChart(
                                     center = point
                                 )
                                 drawCircle(
-                                    color = Slate950,
+                                    color = colors.surfaceInset,
                                     radius = 1.6.dp.toPx(),
                                     center = point
                                 )
@@ -518,11 +516,11 @@ fun SessionTrendChart(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        TrendLegend("Resting", ClinicalTealLight)
+                        TrendLegend("Resting", ClinicalTeal)
                         TrendLegend("Postural", SignalCoral)
                         TrendLegend("Daily", ElectricCyan)
                     }
-                    Text("Older → Latest", fontSize = 10.sp, color = Slate400, maxLines = 1)
+                    Text("Older → Latest", fontSize = 10.sp, color = colors.textMuted, maxLines = 1)
                 }
             }
         }
@@ -535,11 +533,12 @@ private fun TrendFilterChip(
     selected: Boolean,
     onClick: () -> Unit
 ) {
+    val colors = TremorTheme.colors
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(8.dp))
-            .background(if (selected) ClinicalTeal.copy(alpha = 0.22f) else Slate950)
-            .border(1.dp, if (selected) ClinicalTealLight.copy(alpha = 0.6f) else Slate800, RoundedCornerShape(8.dp))
+            .background(if (selected) colors.brandBlue.copy(alpha = 0.16f) else colors.surfaceInset)
+            .border(1.dp, if (selected) colors.brandBlue.copy(alpha = 0.6f) else colors.border, RoundedCornerShape(8.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 4.dp)
     ) {
@@ -547,21 +546,22 @@ private fun TrendFilterChip(
             text = label,
             fontSize = 10.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            color = if (selected) ClinicalTealLight else Slate400
+            color = if (selected) colors.brandBlue else colors.textMuted
         )
     }
 }
 
 private fun protocolColor(type: TestType): Color = when (type) {
-    TestType.RESTING -> ClinicalTealLight
+    TestType.RESTING -> ClinicalTeal
     TestType.POSTURAL -> SignalCoral
     TestType.CONTINUOUS_MONITOR -> ElectricCyan
 }
 
 @Composable
 private fun TrendLegend(label: String, color: Color) {
+    val colors = TremorTheme.colors
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Box(Modifier.size(7.dp).clip(CircleShape).background(color))
-        Text(label, fontSize = 10.sp, color = Slate400, maxLines = 1)
+        Text(label, fontSize = 10.sp, color = colors.textMuted, maxLines = 1)
     }
 }

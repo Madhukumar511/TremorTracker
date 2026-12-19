@@ -52,6 +52,19 @@ class ButterworthFilter(
     }
 
     /**
+     * Subtracts the window DC mean before applying the 0.5 Hz drift high-pass filter
+     * so step-startup transients near zero are minimized (matching Python ButterworthFilter.remove_gravity_and_drift).
+     */
+    fun removeGravityAndDriftZeroMean(rawSignal: FloatArray): FloatArray {
+        if (rawSignal.isEmpty()) return FloatArray(0)
+        var sum = 0.0
+        for (x in rawSignal) sum += x.toDouble()
+        val mean = (sum / rawSignal.size).toFloat()
+        val centered = FloatArray(rawSignal.size) { i -> rawSignal[i] - mean }
+        return removeGravityAndDrift(centered)
+    }
+
+    /**
      * Applies the 3.0 - 12.0 Hz Butterworth bandpass cascade (2nd-order HP + 2nd-order LP).
      */
     fun filterTremorBand(signal: FloatArray): FloatArray {

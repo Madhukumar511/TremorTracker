@@ -1,6 +1,8 @@
 package com.vvce.tremortracker.ui.screens
 
-import androidx.compose.animation.AnimatedVisibility
+import android.content.Context
+import android.os.BatteryManager
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -10,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,13 +23,21 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.BatteryFull
+import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.PanTool
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,83 +46,66 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vvce.tremortracker.data.local.entity.TestSessionEntity
 import com.vvce.tremortracker.data.model.TestType
-import com.vvce.tremortracker.sensor.SensorStatus
 import com.vvce.tremortracker.ui.components.LiveWaveformCanvas
 import com.vvce.tremortracker.ui.components.MetricCard
 import com.vvce.tremortracker.ui.components.SessionTrendChart
 import com.vvce.tremortracker.ui.theme.ClinicalTeal
 import com.vvce.tremortracker.ui.theme.ClinicalTealLight
-import com.vvce.tremortracker.ui.theme.ElectricCyan
+import com.vvce.tremortracker.ui.theme.SignalAmber
 import com.vvce.tremortracker.ui.theme.SignalCoral
 import com.vvce.tremortracker.ui.theme.SignalEmerald
-import com.vvce.tremortracker.ui.theme.Slate200
-import com.vvce.tremortracker.ui.theme.Slate400
-import com.vvce.tremortracker.ui.theme.Slate800
-import com.vvce.tremortracker.ui.theme.Slate850
-import com.vvce.tremortracker.ui.theme.Slate900
-import com.vvce.tremortracker.ui.theme.Slate950
+import com.vvce.tremortracker.ui.theme.TremorTheme
 import com.vvce.tremortracker.ui.viewmodel.MainViewModel
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 fun DashboardScreen(
     viewModel: MainViewModel,
     onNavigateToTest: () -> Unit,
+    onOpenSettings: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val latestSession by viewModel.latestSession.collectAsState()
-    val allSessions by viewModel.allSessions.collectAsState()
-    val sessionCount by viewModel.sessionCount.collectAsState()
-    var showOverviewInfo by remember { mutableStateOf(false) }
+    val colors = TremorTheme.colors
 
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(colors.background)
             .padding(horizontal = 16.dp),
-        contentPadding = PaddingValues(vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        contentPadding = PaddingValues(vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Editorial Header + Info Affordance
-        item {
-            HeaderSection(
-                viewModel = viewModel,
-                onToggleInfo = { showOverviewInfo = !showOverviewInfo }
-            )
+        item(key = "header") {
+            BrandHeaderSection(onOpenSettings = onOpenSettings)
         }
 
-        // Concise Info Drawer (Non-diagnostic & pipeline context tucked behind (i))
-        item {
-            AnimatedVisibility(visible = showOverviewInfo) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Slate850)
-                        .border(1.dp, ElectricCyan.copy(alpha = 0.3f), RoundedCornerShape(12.dp))
-                        .padding(12.dp)
-                ) {
-                    Text(
-                        text = "Tracks hand steadiness using your phone's motion sensors. Shows movement rhythm and trends for personal tracking — not a medical diagnosis.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Slate200,
-                        lineHeight = 18.sp
-                    )
-                }
-            }
+        item(key = "hero") {
+            HeroMotorMonitorCard(viewModel = viewModel)
         }
 
-        // Quick-Start Guided Trials
-        item {
+        item(key = "protocols") {
             ProtocolSelectionCards(
                 onSelectAndStart = { protocol ->
                     viewModel.selectProtocol(protocol)
@@ -120,35 +114,230 @@ fun DashboardScreen(
             )
         }
 
-        // Hero Graph 1: Longitudinal 3-8 Hz Band Power Trend
-        item {
-            SessionTrendChart(
-                sessions = allSessions,
+        item(key = "trend") {
+            SessionTrendSection(
+                viewModel = viewModel,
                 onStartAssessment = onNavigateToTest
             )
         }
 
-        // Latest Saved Assessment Card
-        item {
-            LatestAssessmentCard(
-                session = latestSession,
-                onInspect = { session -> viewModel.openSessionDetail(session) }
-            )
-        }
-
-        // Hero Graph 2: Real-Time Tri-Axial IMU Waveform (scoped collection avoids recomposing whole screen)
-        item {
+        item(key = "waveform") {
             LiveWaveformSection(viewModel = viewModel)
         }
 
-        // Longitudinal Metrics Summary from Room DB
-        item {
-            MetricsRow(
-                sessionCount = sessionCount,
-                allSessions = allSessions,
-                latestSession = latestSession
+        item(key = "latest") {
+            LatestAssessmentSection(viewModel = viewModel)
+        }
+
+        item(key = "metrics") {
+            MetricsRowSection(viewModel = viewModel)
+        }
+    }
+}
+
+@Composable
+private fun SessionTrendSection(
+    viewModel: MainViewModel,
+    onStartAssessment: () -> Unit
+) {
+    val allSessions by viewModel.allSessions.collectAsState()
+    SessionTrendChart(
+        sessions = allSessions,
+        onStartAssessment = onStartAssessment
+    )
+}
+
+@Composable
+private fun LatestAssessmentSection(viewModel: MainViewModel) {
+    val latestSession by viewModel.latestSession.collectAsState()
+    LatestAssessmentCard(
+        session = latestSession,
+        onInspect = { session -> viewModel.openSessionDetail(session) }
+    )
+}
+
+@Composable
+private fun MetricsRowSection(viewModel: MainViewModel) {
+    val sessionCount by viewModel.sessionCount.collectAsState()
+    val allSessions by viewModel.allSessions.collectAsState()
+    val latestSession by viewModel.latestSession.collectAsState()
+    MetricsRow(
+        sessionCount = sessionCount,
+        allSessions = allSessions,
+        latestSession = latestSession
+    )
+}
+
+@Composable
+private fun BrandHeaderSection(onOpenSettings: () -> Unit) {
+    val colors = TremorTheme.colors
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.weight(1f)
+        ) {
+            BrainPulseLogo(
+                accentBlue = colors.brandBlue,
+                accentTeal = ClinicalTealLight,
+                modifier = Modifier.size(40.dp)
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Text(
+                    text = buildAnnotatedString {
+                        withStyle(SpanStyle(color = colors.textPrimary, fontWeight = FontWeight.Bold)) {
+                            append("Tremor")
+                        }
+                        withStyle(SpanStyle(color = colors.brandBlue, fontWeight = FontWeight.Bold)) {
+                            append("Tracker")
+                        }
+                    },
+                    fontSize = 22.sp,
+                    letterSpacing = (-0.3).sp
+                )
+                Text(
+                    text = "Monitor • Analyze • Stay Informed",
+                    fontSize = 11.sp,
+                    color = colors.textMuted,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+        }
+
+        IconButton(
+            onClick = onOpenSettings,
+            modifier = Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(colors.surface)
+                .border(1.dp, colors.border, CircleShape)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Settings,
+                contentDescription = "Settings",
+                tint = colors.textSecondary,
+                modifier = Modifier.size(20.dp)
             )
         }
+    }
+}
+
+@Composable
+private fun HeroMotorMonitorCard(viewModel: MainViewModel) {
+    val colors = TremorTheme.colors
+    val context = LocalContext.current
+    var batteryLevel by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(Unit) {
+        batteryLevel = withContext(Dispatchers.IO) {
+            runCatching {
+                val bm = context.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
+                bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY).takeIf { it in 1..100 }
+            }.getOrNull()
+        }
+    }
+    val heroGradient = remember(colors.heroStart, colors.heroEnd) {
+        Brush.linearGradient(colors = listOf(colors.heroStart, colors.heroEnd))
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .background(heroGradient)
+            .border(1.dp, colors.border, RoundedCornerShape(22.dp))
+            .padding(horizontal = 18.dp, vertical = 16.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    ConnectionStatusBadge(viewModel = viewModel)
+
+                    if (batteryLevel != null) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.BatteryFull,
+                                contentDescription = null,
+                                tint = SignalEmerald,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = "$batteryLevel%",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = colors.textSecondary
+                            )
+                        }
+                    }
+                }
+
+                Text(
+                    text = "Motor Monitor",
+                    fontSize = 23.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = colors.textPrimary
+                )
+
+                Text(
+                    text = "Track your tremor in real-time",
+                    fontSize = 13.sp,
+                    color = colors.textMuted
+                )
+            }
+
+            Spacer(modifier = Modifier.width(12.dp))
+
+            HeroPulseGraphic(
+                accentBlue = colors.brandBlue,
+                accentGreen = colors.brandGreen,
+                modifier = Modifier.size(84.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun ConnectionStatusBadge(viewModel: MainViewModel) {
+    val colors = TremorTheme.colors
+    val sensorStatus by viewModel.sensorStatus.collectAsState()
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(8.dp)
+                .clip(CircleShape)
+                .background(if (sensorStatus.isSampling) SignalEmerald else colors.textMuted)
+        )
+        Text(
+            text = if (sensorStatus.isSampling && sensorStatus.currentSamplingRateHz > 0f) {
+                String.format(Locale.US, "Connected • %.0f Hz", sensorStatus.currentSamplingRateHz)
+            } else if (sensorStatus.isSampling) {
+                "Connected"
+            } else {
+                "Standby"
+            },
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = if (sensorStatus.isSampling) SignalEmerald else colors.textMuted
+        )
     }
 }
 
@@ -159,119 +348,35 @@ private fun LiveWaveformSection(viewModel: MainViewModel) {
 }
 
 @Composable
-private fun HeaderSection(
-    viewModel: MainViewModel,
-    onToggleInfo: () -> Unit
-) {
-    val sensorStatus by viewModel.sensorStatus.collectAsState()
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.weight(1f)) {
-            Text(
-                text = "PERSONAL MOTION TRACKING",
-                style = MaterialTheme.typography.labelSmall,
-                color = ElectricCyan,
-                letterSpacing = 1.4.sp,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = "Motor Monitor",
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                color = Color.White
-            )
-        }
-
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            // Active sensor status chip
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(if (sensorStatus.isSampling) Color(0xFF064E3B).copy(alpha = 0.7f) else Slate850)
-                    .border(
-                        1.dp,
-                        if (sensorStatus.isSampling) SignalEmerald.copy(alpha = 0.6f) else Slate800,
-                        RoundedCornerShape(20.dp)
-                    )
-                    .padding(horizontal = 10.dp, vertical = 5.dp)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(6.dp)
-                            .clip(CircleShape)
-                            .background(if (sensorStatus.isSampling) SignalEmerald else Slate400)
-                    )
-                    Text(
-                        text = if (sensorStatus.isSampling && sensorStatus.currentSamplingRateHz > 0f) {
-                            String.format(Locale.US, "%.0f Hz IMU", sensorStatus.currentSamplingRateHz)
-                        } else if (sensorStatus.isSampling) {
-                            "IMU Live"
-                        } else {
-                            "IMU Standby"
-                        },
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (sensorStatus.isSampling) SignalEmerald else Slate400
-                    )
-                }
-            }
-
-            IconButton(
-                onClick = onToggleInfo,
-                modifier = Modifier.size(32.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Info,
-                    contentDescription = "About TremorTracker",
-                    tint = ElectricCyan,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-        }
-    }
-}
-
-@Composable
 private fun ProtocolSelectionCards(onSelectAndStart: (TestType) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(
-            text = "GUIDED ASSESSMENT",
-            style = MaterialTheme.typography.labelSmall,
-            color = Slate400,
-            letterSpacing = 1.2.sp,
-            fontWeight = FontWeight.Bold
-        )
-
+    val colors = TremorTheme.colors
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             QuickProtocolCard(
                 title = "Resting",
-                duration = "15s",
-                description = "Palm flat on thigh or lap.",
+                description = "Palm flat on thigh or lap",
                 cta = "Start Resting",
-                accent = ClinicalTealLight,
+                icon = Icons.Rounded.Bedtime,
+                accent = colors.brandBlue,
+                cardStart = colors.restingStart,
+                cardEnd = colors.restingEnd,
+                pillBg = colors.restingPill,
                 onClick = { onSelectAndStart(TestType.RESTING) },
                 modifier = Modifier.weight(1f)
             )
 
             QuickProtocolCard(
                 title = "Postural",
-                duration = "15s",
-                description = "Arm held outstretched steady.",
+                description = "Arm held out steadily",
                 cta = "Start Postural",
-                accent = SignalCoral,
+                icon = Icons.Rounded.PanTool,
+                accent = colors.brandGreen,
+                cardStart = colors.posturalStart,
+                cardEnd = colors.posturalEnd,
+                pillBg = colors.posturalPill,
                 onClick = { onSelectAndStart(TestType.POSTURAL) },
                 modifier = Modifier.weight(1f)
             )
@@ -281,67 +386,86 @@ private fun ProtocolSelectionCards(onSelectAndStart: (TestType) -> Unit) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
-                .background(
-                    Brush.horizontalGradient(
-                        listOf(Slate900, Slate850)
-                    )
-                )
-                .border(1.dp, ElectricCyan.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
+                .clip(RoundedCornerShape(18.dp))
+                .background(colors.surface)
+                .border(1.dp, colors.border, RoundedCornerShape(18.dp))
                 .clickable { onSelectAndStart(TestType.CONTINUOUS_MONITOR) }
-                .padding(14.dp)
+                .padding(horizontal = 16.dp, vertical = 14.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = "Daily Monitor",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(colors.brandBlue.copy(alpha = 0.12f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.CalendarMonth,
+                            contentDescription = null,
+                            tint = colors.brandBlue,
+                            modifier = Modifier.size(21.dp)
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(ElectricCyan.copy(alpha = 0.16f))
-                                .padding(horizontal = 7.dp, vertical = 2.dp)
+                    }
+
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text(
-                                text = "60s • Artifact Filter",
-                                fontSize = 10.sp,
+                                text = "Daily Monitor",
+                                style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold,
-                                color = ElectricCyan
+                                color = colors.textPrimary
                             )
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(colors.brandBlue.copy(alpha = 0.12f))
+                                    .padding(horizontal = 8.dp, vertical = 3.dp)
+                            ) {
+                                Text(
+                                    text = "60s • Artifact Filter",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = colors.brandBlue
+                                )
+                            }
                         }
+                        Text(
+                            text = "Capture separating rhythmic 3–8 Hz bursts.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textMuted,
+                            lineHeight = 16.sp
+                        )
                     }
-                    Text(
-                        text = "60s continuous capture separating rhythmic 3–8 Hz bursts from gross motion.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Slate400,
-                        lineHeight = 16.sp
-                    )
                 }
 
-                Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.width(10.dp))
 
                 Box(
                     modifier = Modifier
-                        .size(38.dp)
+                        .size(40.dp)
                         .clip(CircleShape)
-                        .background(ElectricCyan.copy(alpha = 0.16f))
-                        .border(1.dp, ElectricCyan.copy(alpha = 0.45f), CircleShape),
+                        .background(colors.restingPill)
+                        .border(1.dp, colors.brandBlue.copy(alpha = 0.25f), CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Default.PlayArrow,
+                        imageVector = Icons.Rounded.PlayArrow,
                         contentDescription = "Start Daily Monitor",
-                        tint = ElectricCyan,
-                        modifier = Modifier.size(20.dp)
+                        tint = colors.brandBlue,
+                        modifier = Modifier.size(22.dp)
                     )
                 }
             }
@@ -352,72 +476,94 @@ private fun ProtocolSelectionCards(onSelectAndStart: (TestType) -> Unit) {
 @Composable
 private fun QuickProtocolCard(
     title: String,
-    duration: String,
     description: String,
     cta: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
     accent: Color,
+    cardStart: Color,
+    cardEnd: Color,
+    pillBg: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Box(
+    val colors = TremorTheme.colors
+    val cardGradient = remember(cardStart, cardEnd) {
+        Brush.verticalGradient(listOf(cardStart, cardEnd))
+    }
+    Column(
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(Slate900)
-            .border(1.dp, accent.copy(alpha = 0.4f), RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(18.dp))
+            .background(cardGradient)
+            .border(1.dp, colors.border, RoundedCornerShape(18.dp))
             .clickable(onClick = onClick)
-            .padding(14.dp)
+            .padding(horizontal = 12.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White
-                )
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(accent.copy(alpha = 0.16f))
-                        .padding(horizontal = 7.dp, vertical = 2.dp)
-                ) {
-                    Text(
-                        text = duration,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = accent
-                    )
-                }
-            }
-            Text(
-                text = description,
-                style = MaterialTheme.typography.bodySmall,
-                color = Slate400,
-                fontSize = 11.sp,
-                lineHeight = 15.sp
-            )
-            Spacer(modifier = Modifier.height(2.dp))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(accent.copy(alpha = 0.14f)),
+                contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    Icons.Default.PlayArrow,
+                    imageVector = icon,
                     contentDescription = null,
                     tint = accent,
-                    modifier = Modifier.size(14.dp)
-                )
-                Text(
-                    text = cta,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = accent
+                    modifier = Modifier.size(19.dp)
                 )
             }
+            Text(
+                text = title,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                color = colors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        Text(
+            text = description,
+            fontSize = 12.sp,
+            color = colors.textMuted,
+            lineHeight = 16.sp,
+            minLines = 2,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 40.dp)
+                .clip(RoundedCornerShape(20.dp))
+                .background(pillBg)
+                .padding(vertical = 9.dp, horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.PlayArrow,
+                contentDescription = null,
+                tint = accent,
+                modifier = Modifier.size(16.dp)
+            )
+            Spacer(modifier = Modifier.width(4.dp))
+            Text(
+                text = cta,
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+                fontWeight = FontWeight.Bold,
+                color = accent,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
@@ -427,12 +573,13 @@ private fun LatestAssessmentCard(
     session: TestSessionEntity?,
     onInspect: (TestSessionEntity) -> Unit
 ) {
+    val colors = TremorTheme.colors
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(Slate900)
-            .border(1.dp, Slate800, RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(18.dp))
+            .background(colors.surface)
+            .border(1.dp, colors.border, RoundedCornerShape(18.dp))
             .then(if (session != null) Modifier.clickable { onInspect(session) } else Modifier)
             .padding(16.dp)
     ) {
@@ -440,13 +587,13 @@ private fun LatestAssessmentCard(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 8.dp),
+                    .padding(vertical = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
                     text = "LATEST ASSESSMENT",
                     style = MaterialTheme.typography.labelSmall,
-                    color = Slate400,
+                    color = colors.textMuted,
                     letterSpacing = 1.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -454,17 +601,18 @@ private fun LatestAssessmentCard(
                     text = "No assessments recorded yet",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = Slate200
+                    color = colors.textPrimary
                 )
                 Text(
                     text = "Tap Resting, Postural, or Daily Monitor above to record your first session.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = Slate400
+                    color = colors.textMuted
                 )
             }
         } else {
-            val timeFormatted = SimpleDateFormat("MMM d, HH:mm", Locale.getDefault())
-                .format(Date(session.timestamp))
+            val timeFormatted = remember(session.timestamp) {
+                SimpleDateFormat("MMM d, HH:mm", Locale.getDefault()).format(Date(session.timestamp))
+            }
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -474,14 +622,14 @@ private fun LatestAssessmentCard(
                     Text(
                         text = "LATEST ASSESSMENT",
                         style = MaterialTheme.typography.labelSmall,
-                        color = ClinicalTealLight,
+                        color = ClinicalTeal,
                         letterSpacing = 1.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
                         text = timeFormatted,
                         style = MaterialTheme.typography.labelSmall,
-                        color = Slate400
+                        color = colors.textMuted
                     )
                 }
 
@@ -495,12 +643,12 @@ private fun LatestAssessmentCard(
                             text = session.testType.displayName,
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
-                            color = Color.White
+                            color = colors.textPrimary
                         )
                         Text(
                             text = session.classification?.title ?: "DSP rule unavailable",
                             style = MaterialTheme.typography.bodySmall,
-                            color = Slate400
+                            color = colors.textMuted
                         )
                     }
 
@@ -527,8 +675,8 @@ private fun LatestAssessmentCard(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(Slate950)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(colors.surfaceInset)
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -538,7 +686,8 @@ private fun LatestAssessmentCard(
                             ?.takeIf { it.isFinite() && it > 0f }
                             ?.let { String.format(Locale.US, "%.1f Hz", it) }
                             ?: "Unavailable",
-                        color = ElectricCyan
+                        color = colors.brandBlue,
+                        labelColor = colors.textMuted
                     )
                     LatestStat(
                         label = "3–8 HZ POWER",
@@ -546,19 +695,21 @@ private fun LatestAssessmentCard(
                             ?.takeIf { it.isFinite() && it >= 0f }
                             ?.let { String.format(Locale.US, "%.3g", it) }
                             ?: "Unavailable",
-                        color = ClinicalTealLight
+                        color = ClinicalTeal,
+                        labelColor = colors.textMuted
                     )
                     LatestStat(
                         label = "CAPTURE",
                         value = String.format(Locale.US, "%d @ %.0fHz", session.sampleCount, session.effectiveSamplingRateHz),
-                        color = Slate200
+                        color = colors.textPrimary,
+                        labelColor = colors.textMuted
                     )
                 }
 
                 Text(
                     text = "Tap card to inspect PSD replay & export CSV →",
                     fontSize = 11.sp,
-                    color = ElectricCyan,
+                    color = colors.brandBlue,
                     fontWeight = FontWeight.Medium
                 )
             }
@@ -570,10 +721,11 @@ private fun LatestAssessmentCard(
 private fun LatestStat(
     label: String,
     value: String,
-    color: Color
+    color: Color,
+    labelColor: Color
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(label, fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Slate400, letterSpacing = 0.5.sp)
+        Text(label, fontSize = 9.sp, fontWeight = FontWeight.Bold, color = labelColor, letterSpacing = 0.5.sp)
         Text(value, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = color)
     }
 }
@@ -584,10 +736,13 @@ private fun MetricsRow(
     allSessions: List<TestSessionEntity>,
     latestSession: TestSessionEntity?
 ) {
-    val peakFreqs = allSessions.mapNotNull { s ->
-        s.dominantFrequencyHz?.takeIf { it.isFinite() && it > 0f }
+    val colors = TremorTheme.colors
+    val avgPeakHz = remember(allSessions) {
+        val peakFreqs = allSessions.mapNotNull { s ->
+            s.dominantFrequencyHz?.takeIf { it.isFinite() && it > 0f }
+        }
+        if (peakFreqs.isNotEmpty()) peakFreqs.average().toFloat() else null
     }
-    val avgPeakHz = if (peakFreqs.isNotEmpty()) peakFreqs.average().toFloat() else null
     val latestBandPower = latestSession?.tremorBandPower?.takeIf { it.isFinite() && it >= 0f }
 
     Row(
@@ -598,6 +753,8 @@ private fun MetricsRow(
             title = "Total Trials",
             value = sessionCount.toString(),
             subtitle = "Saved in DB",
+            accentColor = SignalAmber,
+            icon = Icons.Rounded.EmojiEvents,
             modifier = Modifier.weight(1f)
         )
         MetricCard(
@@ -605,7 +762,8 @@ private fun MetricsRow(
             value = avgPeakHz?.let { String.format(Locale.US, "%.1f", it) } ?: "--",
             unit = if (avgPeakHz != null) "Hz" else "",
             subtitle = "Mean 3–12 Hz",
-            accentColor = ElectricCyan,
+            accentColor = colors.brandBlue,
+            icon = Icons.Rounded.BarChart,
             modifier = Modifier.weight(1f)
         )
         MetricCard(
@@ -613,8 +771,97 @@ private fun MetricsRow(
             value = latestBandPower?.let { String.format(Locale.US, "%.3g", it) } ?: "--",
             unit = if (latestBandPower != null) "(m/s²)²" else "",
             subtitle = "3–8 Hz Band",
-            accentColor = SignalCoral,
+            accentColor = colors.brandGreen,
+            icon = Icons.Rounded.Bolt,
             modifier = Modifier.weight(1f)
         )
     }
+}
+
+@Composable
+private fun BrainPulseLogo(
+    accentBlue: Color,
+    accentTeal: Color,
+    modifier: Modifier = Modifier
+) {
+    val wavePath = remember { Path() }
+    val bgBrush = remember(accentBlue, accentTeal) {
+        Brush.linearGradient(listOf(accentBlue.copy(alpha = 0.22f), accentTeal.copy(alpha = 0.16f)))
+    }
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val r = w * 0.42f
+        val center = Offset(w * 0.5f, h * 0.5f)
+
+        drawCircle(
+            brush = bgBrush,
+            radius = r,
+            center = center
+        )
+        drawCircle(
+            color = accentBlue,
+            radius = r,
+            center = center,
+            style = Stroke(width = 2.dp.toPx())
+        )
+
+        wavePath.reset()
+        wavePath.moveTo(w * 0.18f, h * 0.52f)
+        wavePath.lineTo(w * 0.32f, h * 0.52f)
+        wavePath.lineTo(w * 0.40f, h * 0.30f)
+        wavePath.lineTo(w * 0.49f, h * 0.72f)
+        wavePath.lineTo(w * 0.58f, h * 0.36f)
+        wavePath.lineTo(w * 0.66f, h * 0.56f)
+        wavePath.lineTo(w * 0.72f, h * 0.52f)
+        wavePath.lineTo(w * 0.82f, h * 0.52f)
+        drawPath(
+            path = wavePath,
+            color = accentBlue,
+            style = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        )
+    }
+}
+
+@Composable
+private fun HeroPulseGraphic(
+    accentBlue: Color,
+    accentGreen: Color,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier.drawWithCache {
+            val w = size.width
+            val h = size.height
+            val center = Offset(w * 0.55f, h * 0.5f)
+            val radialBrush = Brush.radialGradient(
+                colors = listOf(accentGreen.copy(alpha = 0.26f), accentBlue.copy(alpha = 0.10f), Color.Transparent),
+                center = center,
+                radius = w * 0.52f
+            )
+            val pulseBrush = Brush.horizontalGradient(listOf(accentBlue, accentGreen))
+            val pulsePath = Path().apply {
+                moveTo(0f, h * 0.62f)
+                lineTo(w * 0.20f, h * 0.62f)
+                lineTo(w * 0.30f, h * 0.38f)
+                lineTo(w * 0.40f, h * 0.76f)
+                lineTo(w * 0.52f, h * 0.28f)
+                lineTo(w * 0.64f, h * 0.68f)
+                lineTo(w * 0.76f, h * 0.50f)
+                lineTo(w, h * 0.50f)
+            }
+            val outerStroke = Stroke(width = 1.5.dp.toPx())
+            val innerStroke = Stroke(width = 1.8.dp.toPx())
+            val pulseStroke = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+            val dotRadius = 5.dp.toPx()
+
+            onDrawBehind {
+                drawCircle(brush = radialBrush, radius = w * 0.52f, center = center)
+                drawCircle(color = accentBlue.copy(alpha = 0.35f), radius = w * 0.34f, center = center, style = outerStroke)
+                drawCircle(color = accentGreen.copy(alpha = 0.50f), radius = w * 0.22f, center = center, style = innerStroke)
+                drawCircle(color = accentGreen, radius = dotRadius, center = center)
+                drawPath(path = pulsePath, brush = pulseBrush, style = pulseStroke)
+            }
+        }
+    )
 }

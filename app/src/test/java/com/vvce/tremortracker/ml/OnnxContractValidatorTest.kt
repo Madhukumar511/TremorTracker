@@ -8,16 +8,16 @@ class OnnxContractValidatorTest {
 
     @Test
     fun testValidInputNodeAccepted() {
-        val resFixedBatch = OnnxContractValidator.validateInputNode("float_input", longArrayOf(1, 6))
+        val resFixedBatch = OnnxContractValidator.validateInputNode("float_input", longArrayOf(1, 18))
         assertTrue(resFixedBatch is OnnxContractValidator.ValidationResult.Valid)
 
-        val resDynamicBatch = OnnxContractValidator.validateInputNode("float_input", longArrayOf(-1, 6))
+        val resDynamicBatch = OnnxContractValidator.validateInputNode("float_input", longArrayOf(-1, 18))
         assertTrue(resDynamicBatch is OnnxContractValidator.ValidationResult.Valid)
     }
 
     @Test
     fun testInvalidInputNodeNameRejected() {
-        val res = OnnxContractValidator.validateInputNode("input_0", longArrayOf(1, 6))
+        val res = OnnxContractValidator.validateInputNode("input_0", longArrayOf(1, 18))
         assertTrue(res is OnnxContractValidator.ValidationResult.Invalid)
         val reason = (res as OnnxContractValidator.ValidationResult.Invalid).reason
         assertTrue(reason.contains("Input node name 'input_0' does not match"))
@@ -25,16 +25,16 @@ class OnnxContractValidatorTest {
 
     @Test
     fun testInvalidInputTensorRankRejected() {
-        val res1D = OnnxContractValidator.validateInputNode("float_input", longArrayOf(6))
+        val res1D = OnnxContractValidator.validateInputNode("float_input", longArrayOf(18))
         assertTrue(res1D is OnnxContractValidator.ValidationResult.Invalid)
 
-        val res3D = OnnxContractValidator.validateInputNode("float_input", longArrayOf(1, 6, 1))
+        val res3D = OnnxContractValidator.validateInputNode("float_input", longArrayOf(1, 18, 1))
         assertTrue(res3D is OnnxContractValidator.ValidationResult.Invalid)
     }
 
     @Test
     fun testInvalidBatchDimensionRejected() {
-        val res = OnnxContractValidator.validateInputNode("float_input", longArrayOf(2, 6))
+        val res = OnnxContractValidator.validateInputNode("float_input", longArrayOf(2, 18))
         assertTrue(res is OnnxContractValidator.ValidationResult.Invalid)
         val reason = (res as OnnxContractValidator.ValidationResult.Invalid).reason
         assertTrue(reason.contains("Input batch dimension must be 1 or -1"))
@@ -42,50 +42,59 @@ class OnnxContractValidatorTest {
 
     @Test
     fun testMismatchedFeatureCountRejected() {
-        val res5 = OnnxContractValidator.validateInputNode("float_input", longArrayOf(1, 5))
-        assertTrue(res5 is OnnxContractValidator.ValidationResult.Invalid)
+        val res6 = OnnxContractValidator.validateInputNode("float_input", longArrayOf(1, 6))
+        assertTrue(res6 is OnnxContractValidator.ValidationResult.Invalid)
 
-        val res7 = OnnxContractValidator.validateInputNode("float_input", longArrayOf(1, 7))
-        assertTrue(res7 is OnnxContractValidator.ValidationResult.Invalid)
+        val res19 = OnnxContractValidator.validateInputNode("float_input", longArrayOf(1, 19))
+        assertTrue(res19 is OnnxContractValidator.ValidationResult.Invalid)
     }
+
+    private fun valid18Features(): FloatArray = floatArrayOf(
+        5.078f, 4.894f, 3.786f, 0.755f, 0.754f, 0.282f,
+        0.343f, 0.420f, 10.55f, 0.497f, 0.358f, 11.08f,
+        0.986f, 0.0001f, 0.757f, 0.952f, 0.999f, 0.132f
+    )
 
     @Test
     fun testValidFeatureVectorAccepted() {
-        val validFeatures = floatArrayOf(5.2f, 0.15f, 0.72f, 0.45f, 2.1f, 0.38f)
-        val res = OnnxContractValidator.validateFeatures(validFeatures)
+        val res = OnnxContractValidator.validateFeatures(valid18Features())
         assertTrue(res is OnnxContractValidator.ValidationResult.Valid)
     }
 
     @Test
     fun testMismatchedFeatureVectorSizeRejected() {
-        val shortFeatures = floatArrayOf(5.2f, 0.15f, 0.72f)
+        val shortFeatures = floatArrayOf(5.2f, 0.15f, 0.72f, 0.45f, 2.1f, 0.38f)
         val res = OnnxContractValidator.validateFeatures(shortFeatures)
         assertTrue(res is OnnxContractValidator.ValidationResult.Invalid)
         val reason = (res as OnnxContractValidator.ValidationResult.Invalid).reason
-        assertTrue(reason.contains("Input feature length (3) does not match expected schema (6)"))
+        assertTrue(reason.contains("Input feature length (6) does not match expected schema (18)"))
     }
 
     @Test
     fun testNonFiniteFeatureValuesRejected() {
-        val nanFeatures = floatArrayOf(5.2f, Float.NaN, 0.72f, 0.45f, 2.1f, 0.38f)
+        val nanFeatures = valid18Features().apply { this[1] = Float.NaN }
         val resNan = OnnxContractValidator.validateFeatures(nanFeatures)
         assertTrue(resNan is OnnxContractValidator.ValidationResult.Invalid)
 
-        val infFeatures = floatArrayOf(5.2f, 0.15f, Float.POSITIVE_INFINITY, 0.45f, 2.1f, 0.38f)
+        val infFeatures = valid18Features().apply { this[3] = Float.POSITIVE_INFINITY }
         val resInf = OnnxContractValidator.validateFeatures(infFeatures)
         assertTrue(resInf is OnnxContractValidator.ValidationResult.Invalid)
     }
 
     @Test
     fun testOutOfRangeFeatureValuesRejected() {
-        val validFeatures = floatArrayOf(5.2f, 0.15f, 0.72f, 0.45f, 2.1f, 0.38f)
-        val invalidValues = floatArrayOf(12.1f, -0.01f, 1.01f, -0.01f, -0.01f, -0.01f)
+        val validFeatures = valid18Features()
+        val invalidValues = floatArrayOf(
+            12.1f, -0.01f, -0.01f, 1.01f, 1.01f, -0.01f,
+            -0.01f, -0.01f, -0.01f, 1.01f, 1.01f, -0.01f,
+            1.01f, 1.01f, 1.01f, -1.01f, 1.01f, -0.01f
+        )
 
         for (index in validFeatures.indices) {
             val features = validFeatures.copyOf()
             features[index] = invalidValues[index]
             assertTrue(
-                "Feature at index $index should be rejected",
+                "Feature at index $index (${invalidValues[index]}) should be rejected",
                 OnnxContractValidator.validateFeatures(features) is OnnxContractValidator.ValidationResult.Invalid
             )
         }

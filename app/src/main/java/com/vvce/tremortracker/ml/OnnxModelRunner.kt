@@ -89,14 +89,17 @@ sealed interface InferenceResult {
  */
 class OnnxModelRunner(
     private val assetLoader: ModelAssetLoader,
-    private val modelAssetFileName: String = "tremor_classifier.onnx"
+    private val modelAssetFileName: String = "tremor_classifier.onnx",
+    autoInitialize: Boolean = true
 ) : AutoCloseable {
 
     constructor(
         context: Context,
-        modelAssetFileName: String = "tremor_classifier.onnx"
-    ) : this(AndroidAssetLoader(context), modelAssetFileName)
+        modelAssetFileName: String = "tremor_classifier.onnx",
+        autoInitialize: Boolean = true
+    ) : this(AndroidAssetLoader(context), modelAssetFileName, autoInitialize)
 
+    @Volatile
     var state: ModelLifecycleState = ModelLifecycleState.Uninitialized
         private set
 
@@ -104,7 +107,17 @@ class OnnxModelRunner(
     private var ortSession: OrtSession? = null
 
     init {
-        initializeSession()
+        if (autoInitialize) {
+            initializeSession()
+        }
+    }
+
+    @Synchronized
+    fun ensureInitialized(): ModelLifecycleState {
+        if (state is ModelLifecycleState.Uninitialized && ortSession == null) {
+            initializeSession()
+        }
+        return state
     }
 
     private fun initializeSession() {

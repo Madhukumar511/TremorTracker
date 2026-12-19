@@ -88,4 +88,31 @@ class TremorDspPipelineTest {
         assertEquals(TremorClassification.LOW_MOTION, result.baselineRuleClassification)
         assertEquals(TremorSeverityBand.UNKNOWN, result.severityBand)
     }
+
+    @Test
+    fun testHorizontalTremorOrthogonalToGravityIsPreserved() {
+        val fs = 50.0f
+        val totalSamples = (15.0f * fs).toInt()
+        val samples = (0 until totalSamples).map { i ->
+            val t = i / fs
+            SynchronizedImuSample(
+                timestampNs = i * 20_000_000L,
+                accelX = (0.55f * sin(2.0 * PI * 5.0 * t)).toFloat(),
+                accelY = 0.0f,
+                accelZ = 9.81f,
+                accelAccuracy = 3
+            )
+        }
+
+        val result = TremorDspPipeline.processSession(samples, targetFs = 50.0f)
+
+        assertTrue(result.validation.isValid)
+        assertEquals(5, result.windows.size)
+        assertNotNull(result.dominantFrequencyHz)
+        assertEquals(5.0f, result.dominantFrequencyHz!!, 0.5f)
+        assertEquals(TremorClassification.RHYTHMIC_MOTION, result.baselineRuleClassification)
+        val agg = result.aggregateFeatures!!
+        assertEquals(18, agg.toOnnxFeatureArray().size)
+        assertTrue("Expected polarized uniaxial horizontal tremor, got ${agg.axisPolarization}", agg.axisPolarization > 0.90f)
+    }
 }

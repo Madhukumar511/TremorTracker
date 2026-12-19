@@ -74,19 +74,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vvce.tremortracker.ui.theme.ClinicalTeal
-import com.vvce.tremortracker.ui.theme.ClinicalTealLight
-import com.vvce.tremortracker.ui.theme.ElectricCyan
 import com.vvce.tremortracker.ui.theme.SignalAmber
 import com.vvce.tremortracker.ui.theme.SignalEmerald
 import com.vvce.tremortracker.ui.theme.SignalRed
-import com.vvce.tremortracker.ui.theme.Slate200
-import com.vvce.tremortracker.ui.theme.Slate400
-import com.vvce.tremortracker.ui.theme.Slate50
-import com.vvce.tremortracker.ui.theme.Slate700
-import com.vvce.tremortracker.ui.theme.Slate800
-import com.vvce.tremortracker.ui.theme.Slate850
-import com.vvce.tremortracker.ui.theme.Slate900
-import com.vvce.tremortracker.ui.theme.Slate950
+import com.vvce.tremortracker.ui.theme.TremorTheme
 import com.vvce.tremortracker.ui.viewmodel.AuthViewModel
 import kotlin.math.PI
 import kotlin.math.sin
@@ -121,12 +112,13 @@ fun AuthScreen(
         }
     }
 
+    val colors = TremorTheme.colors
     val displayedError = localValidationError ?: uiState.errorMessage
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Slate950)
+            .background(colors.background)
             .systemBarsPadding()
             .imePadding()
     ) {
@@ -135,8 +127,8 @@ fun AuthScreen(
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        ClinicalTeal.copy(alpha = 0.16f),
-                        ElectricCyan.copy(alpha = 0.05f),
+                        colors.brandBlue.copy(alpha = 0.14f),
+                        ClinicalTeal.copy(alpha = 0.05f),
                         Color.Transparent
                     ),
                     center = Offset(size.width * 0.5f, size.height * 0.16f),
@@ -164,8 +156,8 @@ fun AuthScreen(
                     modifier = Modifier
                         .size(76.dp)
                         .clip(CircleShape)
-                        .background(ClinicalTeal.copy(alpha = 0.10f))
-                        .border(1.dp, ElectricCyan.copy(alpha = 0.25f), CircleShape)
+                        .background(colors.brandBlue.copy(alpha = 0.10f))
+                        .border(1.dp, colors.brandBlue.copy(alpha = 0.25f), CircleShape)
                 )
                 Box(
                     modifier = Modifier
@@ -174,18 +166,18 @@ fun AuthScreen(
                         .background(
                             Brush.linearGradient(
                                 colors = listOf(
-                                    ClinicalTeal.copy(alpha = 0.30f),
-                                    ElectricCyan.copy(alpha = 0.18f)
+                                    colors.brandBlue.copy(alpha = 0.22f),
+                                    ClinicalTeal.copy(alpha = 0.16f)
                                 )
                             )
                         )
-                        .border(1.5.dp, ClinicalTealLight.copy(alpha = 0.75f), CircleShape),
+                        .border(1.5.dp, colors.brandBlue.copy(alpha = 0.7f), CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.MonitorHeart,
                         contentDescription = null,
-                        tint = ClinicalTealLight,
+                        tint = colors.brandBlue,
                         modifier = Modifier.size(30.dp)
                     )
                 }
@@ -196,7 +188,7 @@ fun AuthScreen(
             Text(
                 text = "TREMORTRACKER",
                 style = MaterialTheme.typography.labelSmall,
-                color = ElectricCyan,
+                color = colors.brandBlue,
                 letterSpacing = 2.2.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -213,7 +205,7 @@ fun AuthScreen(
                         text = if (currentMode == AuthMode.SIGN_IN) "Welcome Back" else "Create Your Account",
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold,
-                        color = Slate50,
+                        color = colors.textPrimary,
                         textAlign = TextAlign.Center
                     )
                     Spacer(modifier = Modifier.height(4.dp))
@@ -224,7 +216,7 @@ fun AuthScreen(
                             "Set up your private tremor tracking profile"
                         },
                         style = MaterialTheme.typography.bodySmall,
-                        color = Slate400,
+                        color = colors.textMuted,
                         textAlign = TextAlign.Center
                     )
                 }
@@ -232,7 +224,7 @@ fun AuthScreen(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Static clinical wave accent strip (zero continuous frame redraws)
+            // Static clinical wave accent strip
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth(0.68f)
@@ -251,7 +243,7 @@ fun AuthScreen(
                 drawPath(
                     path = path,
                     brush = Brush.horizontalGradient(
-                        colors = listOf(Color.Transparent, ClinicalTealLight, ElectricCyan, Color.Transparent)
+                        colors = listOf(Color.Transparent, ClinicalTeal, colors.brandBlue, Color.Transparent)
                     ),
                     style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
                 )
@@ -267,20 +259,16 @@ fun AuthScreen(
                 Spacer(modifier = Modifier.height(14.dp))
             }
 
-            // Main Auth Card with subtle top accent border
+            // Main Auth Card
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(22.dp))
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(Slate900, Slate900.copy(alpha = 0.96f))
-                        )
-                    )
+                    .background(colors.surface)
                     .border(
                         width = 1.dp,
                         brush = Brush.verticalGradient(
-                            colors = listOf(ElectricCyan.copy(alpha = 0.32f), Slate800)
+                            colors = listOf(colors.brandBlue.copy(alpha = 0.28f), colors.border)
                         ),
                         shape = RoundedCornerShape(22.dp)
                     )
@@ -405,17 +393,17 @@ fun AuthScreen(
                         .height(52.dp),
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = ClinicalTealLight,
-                        contentColor = Slate950,
-                        disabledContainerColor = Slate700,
-                        disabledContentColor = Slate400
+                        containerColor = colors.brandBlue,
+                        contentColor = Color.White,
+                        disabledContainerColor = colors.border,
+                        disabledContentColor = colors.textMuted
                     )
                 ) {
                     if (uiState.isLoading) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(20.dp),
                             strokeWidth = 2.dp,
-                            color = Slate950
+                            color = Color.White
                         )
                     } else {
                         Text(
@@ -436,13 +424,13 @@ fun AuthScreen(
                 Icon(
                     imageVector = Icons.Rounded.Shield,
                     contentDescription = null,
-                    tint = ClinicalTealLight.copy(alpha = 0.8f),
+                    tint = colors.brandBlue.copy(alpha = 0.8f),
                     modifier = Modifier.size(14.dp)
                 )
                 Text(
                     text = "Protected by Row-Level Security • Private clinical storage",
                     fontSize = 11.sp,
-                    color = Slate400
+                    color = colors.textMuted
                 )
             }
         }
@@ -454,12 +442,13 @@ private fun AuthModeToggle(
     selected: AuthMode,
     onSelect: (AuthMode) -> Unit
 ) {
+    val colors = TremorTheme.colors
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(Slate950)
-            .border(1.dp, Slate800, RoundedCornerShape(14.dp))
+            .background(colors.surfaceInset)
+            .border(1.dp, colors.border, RoundedCornerShape(14.dp))
             .padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
@@ -469,12 +458,10 @@ private fun AuthModeToggle(
                 modifier = Modifier
                     .weight(1f)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(
-                        if (isSelected) Slate850 else Color.Transparent
-                    )
+                    .background(if (isSelected) colors.surface else Color.Transparent)
                     .then(
                         if (isSelected) {
-                            Modifier.border(1.dp, ClinicalTeal.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                            Modifier.border(1.dp, colors.brandBlue.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
                         } else {
                             Modifier
                         }
@@ -487,7 +474,7 @@ private fun AuthModeToggle(
                     text = if (option == AuthMode.SIGN_IN) "Sign In" else "Sign Up",
                     fontSize = 13.sp,
                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                    color = if (isSelected) ClinicalTealLight else Slate400
+                    color = if (isSelected) colors.brandBlue else colors.textMuted
                 )
             }
         }
@@ -506,6 +493,7 @@ private fun AuthTextField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default
 ) {
+    val colors = TremorTheme.colors
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
@@ -515,7 +503,7 @@ private fun AuthTextField(
             Icon(
                 imageVector = leadingIcon,
                 contentDescription = null,
-                tint = Slate400,
+                tint = colors.textMuted,
                 modifier = Modifier.size(20.dp)
             )
         },
@@ -525,7 +513,7 @@ private fun AuthTextField(
                     Icon(
                         imageVector = if (passwordVisible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
                         contentDescription = if (passwordVisible) "Hide password" else "Show password",
-                        tint = Slate400
+                        tint = colors.textMuted
                     )
                 }
             }
@@ -541,15 +529,15 @@ private fun AuthTextField(
         keyboardActions = keyboardActions,
         shape = RoundedCornerShape(13.dp),
         colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = ClinicalTealLight,
-            unfocusedBorderColor = Slate700,
-            focusedLabelColor = ClinicalTealLight,
-            unfocusedLabelColor = Slate400,
-            focusedTextColor = Slate50,
-            unfocusedTextColor = Slate50,
-            cursorColor = ClinicalTealLight,
-            focusedContainerColor = Slate950.copy(alpha = 0.7f),
-            unfocusedContainerColor = Slate950.copy(alpha = 0.45f)
+            focusedBorderColor = colors.brandBlue,
+            unfocusedBorderColor = colors.borderStrong,
+            focusedLabelColor = colors.brandBlue,
+            unfocusedLabelColor = colors.textMuted,
+            focusedTextColor = colors.textPrimary,
+            unfocusedTextColor = colors.textPrimary,
+            cursorColor = colors.brandBlue,
+            focusedContainerColor = colors.surfaceInset,
+            unfocusedContainerColor = colors.surfaceInset.copy(alpha = 0.65f)
         ),
         modifier = Modifier.fillMaxWidth()
     )
@@ -560,6 +548,7 @@ private fun StatusBanner(
     message: String,
     accent: Color
 ) {
+    val colors = TremorTheme.colors
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -571,7 +560,7 @@ private fun StatusBanner(
         Text(
             text = message,
             style = MaterialTheme.typography.bodySmall,
-            color = Slate200,
+            color = colors.textPrimary,
             lineHeight = 18.sp
         )
     }

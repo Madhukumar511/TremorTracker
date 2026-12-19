@@ -32,10 +32,7 @@ import com.vvce.tremortracker.data.model.TestType
 import com.vvce.tremortracker.ui.theme.ClinicalTealLight
 import com.vvce.tremortracker.ui.theme.ElectricCyan
 import com.vvce.tremortracker.ui.theme.SignalCoral
-import com.vvce.tremortracker.ui.theme.Slate400
-import com.vvce.tremortracker.ui.theme.Slate700
-import com.vvce.tremortracker.ui.theme.Slate800
-import com.vvce.tremortracker.ui.theme.Slate950
+import com.vvce.tremortracker.ui.theme.TremorTheme
 import kotlin.math.sin
 
 /**
@@ -46,6 +43,7 @@ fun ProtocolIllustration(
     protocol: TestType,
     modifier: Modifier = Modifier
 ) {
+    val colors = TremorTheme.colors
     val accent = when (protocol) {
         TestType.RESTING -> ClinicalTealLight
         TestType.POSTURAL -> SignalCoral
@@ -61,7 +59,7 @@ fun ProtocolIllustration(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(Slate950)
+            .background(colors.surfaceInset)
             .border(1.dp, accent.copy(alpha = 0.25f), RoundedCornerShape(12.dp))
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -81,7 +79,7 @@ fun ProtocolIllustration(
                         // Support surface line (lap / table)
                         val tableY = h * 0.78f
                         drawLine(
-                            color = Slate700,
+                            color = colors.borderStrong,
                             start = Offset(w * 0.12f, tableY),
                             end = Offset(w * 0.58f, tableY),
                             strokeWidth = 3.dp.toPx(),
@@ -123,7 +121,7 @@ fun ProtocolIllustration(
                     TestType.POSTURAL -> {
                         // Torso vertical reference
                         drawLine(
-                            color = Slate700,
+                            color = colors.borderStrong,
                             start = Offset(w * 0.18f, h * 0.22f),
                             end = Offset(w * 0.18f, h * 0.85f),
                             strokeWidth = 3.dp.toPx(),
@@ -167,7 +165,7 @@ fun ProtocolIllustration(
                         // Timeline axis
                         val midY = h * 0.55f
                         drawLine(
-                            color = Slate800,
+                            color = colors.border,
                             start = Offset(w * 0.08f, midY),
                             end = Offset(w * 0.92f, midY),
                             strokeWidth = 1.5.dp.toPx()
@@ -214,7 +212,7 @@ fun ProtocolIllustration(
                 text = caption,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Medium,
-                color = Slate400
+                color = colors.textMuted
             )
         }
     }

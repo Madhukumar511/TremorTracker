@@ -39,16 +39,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vvce.tremortracker.data.model.SynchronizedImuSample
 import com.vvce.tremortracker.ui.theme.ClinicalTeal
-import com.vvce.tremortracker.ui.theme.ClinicalTealLight
-import com.vvce.tremortracker.ui.theme.ElectricCyan
 import com.vvce.tremortracker.ui.theme.SignalAmber
 import com.vvce.tremortracker.ui.theme.SignalCoral
 import com.vvce.tremortracker.ui.theme.SignalEmerald
-import com.vvce.tremortracker.ui.theme.Slate200
-import com.vvce.tremortracker.ui.theme.Slate400
-import com.vvce.tremortracker.ui.theme.Slate800
-import com.vvce.tremortracker.ui.theme.Slate900
-import com.vvce.tremortracker.ui.theme.Slate950
+import com.vvce.tremortracker.ui.theme.TremorTheme
 import com.vvce.tremortracker.ui.viewmodel.SessionDetailState
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -65,10 +59,13 @@ fun SessionDetailSheet(
     onDismiss: () -> Unit,
     onExportCsv: () -> Unit
 ) {
+    val colors = TremorTheme.colors
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val session = detail.session
-    val dateText = SimpleDateFormat("MMM d, yyyy • HH:mm:ss", Locale.getDefault())
-        .format(Date(session.timestamp))
+    val dateText = remember(session.timestamp) {
+        SimpleDateFormat("MMM d, yyyy • HH:mm:ss", Locale.getDefault())
+            .format(Date(session.timestamp))
+    }
 
     // Downsample evenly up to 180 points for crisp waveform preview without fabricating values
     val waveformPreview = remember(detail.replaySamples) {
@@ -78,8 +75,8 @@ fun SessionDetailSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = Slate950,
-        contentColor = Slate200
+        containerColor = colors.background,
+        contentColor = colors.textPrimary
     ) {
         LazyColumn(
             modifier = Modifier
@@ -99,7 +96,7 @@ fun SessionDetailSheet(
                         Text(
                             text = "SAVED RECORD #${session.id}",
                             style = MaterialTheme.typography.labelSmall,
-                            color = ElectricCyan,
+                            color = colors.brandBlue,
                             letterSpacing = 1.2.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -107,17 +104,17 @@ fun SessionDetailSheet(
                             text = session.testType.displayName,
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold,
-                            color = Color.White
+                            color = colors.textPrimary
                         )
                         Text(
                             text = dateText,
                             style = MaterialTheme.typography.labelSmall,
-                            color = Slate400
+                            color = colors.textMuted
                         )
                     }
 
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = "Close", tint = Slate400)
+                        Icon(Icons.Default.Close, contentDescription = "Close", tint = colors.textMuted)
                     }
                 }
             }
@@ -131,8 +128,8 @@ fun SessionDetailSheet(
                     colors = ButtonDefaults.buttonColors(
                         containerColor = ClinicalTeal,
                         contentColor = Color.White,
-                        disabledContainerColor = Slate800,
-                        disabledContentColor = Slate400
+                        disabledContainerColor = colors.border,
+                        disabledContentColor = colors.textMuted
                     ),
                     shape = RoundedCornerShape(10.dp)
                 ) {
@@ -160,15 +157,15 @@ fun SessionDetailSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
-                        .background(Slate900)
-                        .border(1.dp, Slate800, RoundedCornerShape(16.dp))
+                        .background(colors.surface)
+                        .border(1.dp, colors.border, RoundedCornerShape(16.dp))
                         .padding(14.dp)
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(
                             text = "STORED METRICS",
                             style = MaterialTheme.typography.labelSmall,
-                            color = ClinicalTealLight,
+                            color = ClinicalTeal,
                             letterSpacing = 1.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -191,14 +188,14 @@ fun SessionDetailSheet(
 
                         session.mlPredictedLabel?.let { mlLabel ->
                             val isElevated = (session.mlElevatedProbability ?: 0f) >= 0.5f
-                            val probPct = session.mlElevatedProbability?.let {
+                            val probStr = session.mlElevatedProbability?.let {
                                 String.format(Locale.US, "%.1f%%", it * 100f)
                             } ?: "--"
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(8.dp))
-                                    .background(Slate950)
+                                    .background(colors.surfaceInset)
                                     .padding(horizontal = 10.dp, vertical = 8.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
@@ -210,9 +207,9 @@ fun SessionDetailSheet(
                                     color = if (isElevated) SignalCoral else SignalEmerald
                                 )
                                 Text(
-                                    text = "$probPct elevated",
+                                    text = "$probStr elevated",
                                     fontSize = 11.sp,
-                                    color = Slate400
+                                    color = colors.textMuted
                                 )
                             }
                         }
@@ -221,7 +218,7 @@ fun SessionDetailSheet(
                             Text(
                                 text = "Notes: ${session.notes}",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = Slate200
+                                color = colors.textSecondary
                             )
                         }
                     }
@@ -237,8 +234,8 @@ fun SessionDetailSheet(
                                 .fillMaxWidth()
                                 .height(120.dp)
                                 .clip(RoundedCornerShape(16.dp))
-                                .background(Slate900)
-                                .border(1.dp, Slate800, RoundedCornerShape(16.dp)),
+                                .background(colors.surface)
+                                .border(1.dp, colors.border, RoundedCornerShape(16.dp)),
                             contentAlignment = Alignment.Center
                         ) {
                             Column(
@@ -246,14 +243,14 @@ fun SessionDetailSheet(
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 CircularProgressIndicator(
-                                    color = ClinicalTealLight,
+                                    color = colors.brandBlue,
                                     strokeWidth = 3.dp,
                                     modifier = Modifier.size(28.dp)
                                 )
                                 Text(
                                     text = "Replaying raw IMU frames from SQLite…",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = Slate400
+                                    color = colors.textMuted
                                 )
                             }
                         }
@@ -266,7 +263,7 @@ fun SessionDetailSheet(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(Slate900)
+                                .background(colors.surface)
                                 .border(1.dp, SignalCoral.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
                                 .padding(14.dp)
                         ) {
@@ -285,8 +282,8 @@ fun SessionDetailSheet(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(Slate900)
-                                .border(1.dp, Slate800, RoundedCornerShape(12.dp))
+                                .background(colors.surface)
+                                .border(1.dp, colors.border, RoundedCornerShape(12.dp))
                                 .padding(14.dp)
                         ) {
                             Text(
@@ -319,8 +316,8 @@ fun SessionDetailSheet(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(Slate900)
-                                    .border(1.dp, Slate800, RoundedCornerShape(12.dp))
+                                    .background(colors.surface)
+                                    .border(1.dp, colors.border, RoundedCornerShape(12.dp))
                                     .padding(14.dp)
                             ) {
                                 Text(
@@ -353,8 +350,9 @@ internal fun decimateSamplesForPreview(
 
 @Composable
 private fun DetailStat(label: String, value: String) {
+    val colors = TremorTheme.colors
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(label.uppercase(), fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Slate400)
-        Text(value, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
+        Text(label.uppercase(), fontSize = 9.sp, fontWeight = FontWeight.Bold, color = colors.textMuted)
+        Text(value, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = colors.textPrimary)
     }
 }

@@ -4,9 +4,9 @@ package com.vvce.tremortracker.ml
  * Pure Kotlin contract validation helper for ONNX models and inference outputs.
  * Enforces the agreed interface specification verified on the PhysioNet PADS dataset:
  * - Input node name: "float_input"
- * - Input tensor shape: [1, 6] or [-1, 6] (batch size 1 or dynamic, 6 features)
- * - Feature vector: 6 finite float32 values in agreed order and range:
- *   [3-12 Hz, >=0, 0-1, >=0, >=0, 0-1]
+ * - Input tensor shape: [1, 18] or [-1, 18] (batch size 1 or dynamic, 18 SO(3)-invariant features)
+ * - Feature vector: 18 finite float32 values matching Python FEATURE_NAMES_3AXIS in exact order & bounds:
+ *   [3-12 Hz, >=0, >=0, 0-1, 0-1, >=0, >=0, >=0, >=0, 0-1, 0-1, >=0, 0-1, 0-1, 0-1, -1..1, 0-1, >=0]
  * - Output nodes: BOTH "label" AND "probabilities" must be present.
  * - Output shapes:
  *   - "label": rank 1 [1] / [-1], rank 2 [1, 1] / [-1, 1], or scalar []
@@ -16,7 +16,7 @@ package com.vvce.tremortracker.ml
  */
 object OnnxContractValidator {
     const val EXPECTED_INPUT_NAME = "float_input"
-    const val EXPECTED_FEATURE_COUNT = 6
+    const val EXPECTED_FEATURE_COUNT = 18
     const val EXPECTED_CLASS_COUNT = 2
     const val EXPECTED_OUTPUT_LABEL = "label"
     const val EXPECTED_OUTPUT_PROBABILITIES = "probabilities"
@@ -53,7 +53,7 @@ object OnnxContractValidator {
         }
         if (shape.size != 2) {
             return ValidationResult.Invalid(
-                "Input tensor rank must be 2 [batch, 6], but found rank ${shape.size} (${shape.contentToString()})"
+                "Input tensor rank must be 2 [batch, $EXPECTED_FEATURE_COUNT], but found rank ${shape.size} (${shape.contentToString()})"
             )
         }
         val batchDim = shape[0]
@@ -87,8 +87,9 @@ object OnnxContractValidator {
             }
             val isInRange = when (i) {
                 0 -> v in 3.0f..12.0f
-                1, 3, 4 -> v >= 0.0f
-                2, 5 -> v in 0.0f..1.0f
+                1, 2, 5, 6, 7, 8, 11, 17 -> v >= 0.0f
+                3, 4, 9, 10, 12, 13, 14, 16 -> v in 0.0f..1.0f
+                15 -> v in -1.0f..1.0f
                 else -> false
             }
             if (!isInRange) {

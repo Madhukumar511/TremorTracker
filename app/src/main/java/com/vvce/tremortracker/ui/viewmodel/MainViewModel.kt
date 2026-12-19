@@ -5,6 +5,7 @@ import android.content.Intent
 import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.vvce.tremortracker.TremorTrackerApp
 import com.vvce.tremortracker.data.export.SessionCsvExporter
 import com.vvce.tremortracker.data.local.AppDatabase
 import com.vvce.tremortracker.data.local.entity.RawSensorRecordEntity
@@ -23,18 +24,24 @@ import com.vvce.tremortracker.ml.OnnxModelRunner
 import com.vvce.tremortracker.sensor.SensorDataManager
 import com.vvce.tremortracker.sensor.SensorStatus
 import com.vvce.tremortracker.sensor.StreamQuality
+import java.io.File
+import java.util.UUID
+import java.util.concurrent.Executors
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
+import kotlinx.coroutines.withTimeoutOrNull
 
 enum class TestPhase {
     PREPARATION,
@@ -102,26 +109,52 @@ data class SessionDetailState(
 class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     val sensorManager = SensorDataManager(application.applicationContext)
-    val onnxRunner = OnnxModelRunner(application.applicationContext)
+    val onnxRunner = OnnxModelRunner(application.applicationContext, autoInitialize = false)
 
-    private val database = AppDatabase.getInstance(application.applicationContext)
+    private val app = application as TremorTrackerApp
+    private val database = app.database
     val repository = TremorRepository(database.testSessionDao())
+    private val pendingSyncPrefs = app.pendingCloudSyncPreferences
+    private val cloudRepository = TremorCloudRepository()
+    private val sensorControlDispatcher = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
+
+    private val _activeUserId = MutableStateFlow("")
 
     val sensorStatus: StateFlow<SensorStatus> = sensorManager.sensorStatus
 
-    val allSessions: StateFlow<List<TestSessionEntity>> = repository.getAllSessions()
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val allSessions: StateFlow<List<TestSessionEntity>> = _activeUserId
+        .flatMapLatest { uid ->
+            if (uid.isBlank()) flowOf(emptyList()) else repository.getSessionsForUser(uid)
+        }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val latestSession: StateFlow<TestSessionEntity?> = repository.getLatestSession()
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val latestSession: StateFlow<TestSessionEntity?> = _activeUserId
+        .flatMapLatest { uid ->
+            if (uid.isBlank()) flowOf(null) else repository.getLatestSessionForUser(uid)
+        }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
-    val sessionCount: StateFlow<Int> = repository.getSessionCount()
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val sessionCount: StateFlow<Int> = _activeUserId
+        .flatMapLatest { uid ->
+            if (uid.isBlank()) flowOf(0) else repository.getSessionCountForUser(uid)
+        }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
-    val avgRestingTremor: StateFlow<Float?> = repository.getAverageTremorIndex(TestType.RESTING)
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val avgRestingTremor: StateFlow<Float?> = _activeUserId
+        .flatMapLatest { uid ->
+            if (uid.isBlank()) flowOf(null) else repository.getAverageTremorIndexForUser(uid, TestType.RESTING)
+        }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
-    val avgPosturalTremor: StateFlow<Float?> = repository.getAverageTremorIndex(TestType.POSTURAL)
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val avgPosturalTremor: StateFlow<Float?> = _activeUserId
+        .flatMapLatest { uid ->
+            if (uid.isBlank()) flowOf(null) else repository.getAverageTremorIndexForUser(uid, TestType.POSTURAL)
+        }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     private val _testUiState = MutableStateFlow(GuidedTestUiState())
@@ -142,43 +175,97 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private var activeTestJob: Job? = null
     private var waveformPollingJob: Job? = null
     private var detailLoadJob: Job? = null
+    private var sensorPolicyJob: Job? = null
     private var isAppForeground = true
     private var activeRoute: String? = "dashboard"
     private var lastSnapshotVersion = -1L
     @Volatile
-    private var hasAttemptedCloudSync = false
+    private var syncedUserId: String? = null
 
     init {
         applySensorPowerPolicy()
-        _testUiState.value = _testUiState.value.copy(mlRuntimeState = getCurrentMlState())
+        viewModelScope.launch(Dispatchers.Default) {
+            onnxRunner.ensureInitialized()
+            val readyState = getCurrentMlState()
+            withContext(Dispatchers.Main) {
+                if (_testUiState.value.phase == TestPhase.PREPARATION) {
+                    _testUiState.value = _testUiState.value.copy(mlRuntimeState = readyState)
+                }
+            }
+        }
     }
 
     fun clearStatusMessage() {
         _statusMessage.value = null
     }
 
-    fun restoreCloudSessionsIfEmpty() {
-        if (hasAttemptedCloudSync) return
-        hasAttemptedCloudSync = true
+    fun onUserSignedOut() {
+        syncedUserId = null
+        _activeUserId.value = ""
+        activeTestJob?.cancel()
+        detailLoadJob?.cancel()
+        _selectedSessionDetail.value = null
+        val protocol = _testUiState.value.selectedProtocol
+        _testUiState.value = GuidedTestUiState(
+            selectedProtocol = protocol,
+            testRemainingSeconds = protocol.targetDurationSeconds,
+            totalTestDurationSeconds = protocol.targetDurationSeconds,
+            mlRuntimeState = getCurrentMlState()
+        )
         viewModelScope.launch(Dispatchers.IO) {
-            val cloudRepo = TremorCloudRepository()
-            val localSessions = repository.getAllSessions().first()
-            val cloudRecords = cloudRepo.fetchRecentRecords(limit = 30).getOrNull() ?: return@launch
+            repository.clearAll()
+            clearExportsCache()
+            pendingSyncPrefs.clearLastOwnerUserId()
+        }
+    }
 
-            if (localSessions.isEmpty() && cloudRecords.isNotEmpty()) {
-                cloudRecords.reversed().forEach { record ->
-                    repository.saveSessionWithRawData(
-                        session = cloudRepo.toLocalSessionEntity(record),
-                        samples = emptyList()
-                    )
-                }
-            } else if (localSessions.isNotEmpty() && cloudRecords.isEmpty()) {
-                localSessions.take(20).reversed().forEach { session ->
-                    val records = repository.getRawRecordsForSession(session.id)
-                    val samples = SessionCsvExporter.toSynchronizedSamples(records)
-                    cloudRepo.syncSession(session, samples)
+    fun signOutAndClearLocal(onSignOutComplete: () -> Unit) {
+        val currentUser = _activeUserId.value
+        syncedUserId = null
+        _activeUserId.value = ""
+        activeTestJob?.cancel()
+        detailLoadJob?.cancel()
+        _selectedSessionDetail.value = null
+        val protocol = _testUiState.value.selectedProtocol
+        _testUiState.value = GuidedTestUiState(
+            selectedProtocol = protocol,
+            testRemainingSeconds = protocol.targetDurationSeconds,
+            totalTestDurationSeconds = protocol.targetDurationSeconds,
+            mlRuntimeState = getCurrentMlState()
+        )
+        viewModelScope.launch(Dispatchers.IO) {
+            if (currentUser.isNotBlank()) {
+                withTimeoutOrNull(1800L) {
+                    cloudRepository.flushPendingOperations(repository, pendingSyncPrefs)
                 }
             }
+            repository.clearAll()
+            clearExportsCache()
+            pendingSyncPrefs.clearLastOwnerUserId()
+            withContext(Dispatchers.Main) {
+                onSignOutComplete()
+            }
+        }
+    }
+
+    private fun clearExportsCache() {
+        val exportsDir = File(app.cacheDir, "exports")
+        if (exportsDir.exists()) {
+            exportsDir.deleteRecursively()
+        }
+    }
+
+    fun syncWithCloudForUser(userId: String) {
+        if (userId.isBlank()) return
+        _activeUserId.value = userId
+        if (syncedUserId == userId) return
+        syncedUserId = userId
+        viewModelScope.launch(Dispatchers.IO) {
+            cloudRepository.reconcileCloudSessions(
+                userId = userId,
+                repository = repository,
+                pendingPrefs = pendingSyncPrefs
+            )
         }
     }
 
@@ -201,10 +288,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             phase = _testUiState.value.phase
         )
 
-        if (decision.shouldSampleSensors) {
-            sensorManager.startListening()
-        } else {
-            sensorManager.stopListening()
+        sensorPolicyJob?.cancel()
+        sensorPolicyJob = viewModelScope.launch(sensorControlDispatcher) {
+            if (decision.shouldSampleSensors) {
+                sensorManager.startListening()
+            } else {
+                sensorManager.stopListening()
+            }
         }
 
         if (decision.shouldPollWaveformUi) {
@@ -236,7 +326,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     lastSnapshotVersion = updated.first
                     _liveWaveformSamples.value = updated.second
                 }
-                val intervalMs = if (_testUiState.value.phase == TestPhase.ACTIVE_RECORDING) 33L else 45L
+                val intervalMs = if (_testUiState.value.phase == TestPhase.ACTIVE_RECORDING) 33L else 65L
                 delay(intervalMs)
             }
         }
@@ -271,15 +361,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
 
-        if (!sensorManager.sensorStatus.value.isSampling && !sensorManager.startListening()) {
-            _testUiState.value = _testUiState.value.copy(
-                phase = TestPhase.INCONCLUSIVE_TRIAL,
-                inconclusiveReason = "Unable to register accelerometer sensor listener."
-            )
-            return
-        }
-
         activeTestJob = viewModelScope.launch(Dispatchers.Main) {
+            val started = withContext(sensorControlDispatcher) {
+                sensorManager.sensorStatus.value.isSampling || sensorManager.startListening()
+            }
+            if (!started) {
+                _testUiState.value = _testUiState.value.copy(
+                    phase = TestPhase.INCONCLUSIVE_TRIAL,
+                    inconclusiveReason = "Unable to register accelerometer sensor listener."
+                )
+                return@launch
+            }
             // Step 1: Countdown
             _testUiState.value = _testUiState.value.copy(
                 phase = TestPhase.COUNTDOWN,
@@ -352,6 +444,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     // Execute pure Kotlin DSP processing pipeline off Main thread
                     val dspResult = TremorDspPipeline.processSession(collectedSamples)
 
+                    // Ensure ONNX runtime finished background init before running window inference
+                    onnxRunner.ensureInitialized()
                     // Execute ONNX inference on each 5-second window off the UI thread and aggregate probabilities
                     val (mlState, onnxResult) = when (val modelState = onnxRunner.state) {
                         is ModelLifecycleState.Ready -> {
@@ -468,15 +562,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     mlElevatedWindowCount = onnx?.elevatedWindowsCount,
                     mlLatencyMs = onnx?.executionTimeMs,
                     spikeCount = dsp?.spikeReport?.detectedSpikes?.size,
-                    tremorBurdenPercent = dsp?.spikeReport?.tremorBurdenPercent
+                    tremorBurdenPercent = dsp?.spikeReport?.tremorBurdenPercent,
+                    remoteId = UUID.randomUUID().toString(),
+                    ownerUserId = _activeUserId.value
                 )
 
                 // Persist session metadata AND raw IMU timestamped frames in SQLite
                 repository.saveSessionWithRawData(entity, currentState.recordedSamples)
 
-                // Sync summary + downsampled sensor data to Supabase tremor_records (non-blocking if offline)
-                val cloudSynced = TremorCloudRepository()
-                    .syncSession(entity, currentState.recordedSamples)
+                // Sync summary + downsampled sensor data to Supabase tremor_records (queued cleanly if offline)
+                val cloudSynced = cloudRepository
+                    .syncSession(entity, currentState.recordedSamples, pendingSyncPrefs)
                     .isSuccess
 
                 withContext(Dispatchers.Main) {
@@ -505,11 +601,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun deleteSession(id: Long) {
         viewModelScope.launch(Dispatchers.IO) {
+            val existing = repository.getSessionById(id)
             repository.deleteSession(id)
             if (_selectedSessionDetail.value?.session?.id == id) {
                 _selectedSessionDetail.value = null
             }
             _statusMessage.value = "Session record deleted."
+            if (existing != null) {
+                cloudRepository.deleteSessionFromCloud(
+                    session = existing,
+                    pendingPrefs = pendingSyncPrefs,
+                    repository = repository
+                )
+            }
         }
     }
 
@@ -522,6 +626,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 exportsDir.deleteRecursively()
             }
             _statusMessage.value = "All saved sessions cleared."
+            cloudRepository.clearAllRecords(pendingSyncPrefs)
         }
     }
 
@@ -591,7 +696,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     override fun onCleared() {
         super.onCleared()
         waveformPollingJob?.cancel()
-        sensorManager.stopListening()
+        sensorPolicyJob?.cancel()
+        sensorManager.release()
+        sensorControlDispatcher.close()
         onnxRunner.close()
     }
 }

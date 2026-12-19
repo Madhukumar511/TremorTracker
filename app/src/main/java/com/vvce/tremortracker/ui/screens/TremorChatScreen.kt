@@ -69,19 +69,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vvce.tremortracker.ui.theme.ClinicalTeal
-import com.vvce.tremortracker.ui.theme.ClinicalTealDark
-import com.vvce.tremortracker.ui.theme.ElectricCyan
 import com.vvce.tremortracker.ui.theme.SignalEmerald
 import com.vvce.tremortracker.ui.theme.SignalRed
-import com.vvce.tremortracker.ui.theme.Slate200
-import com.vvce.tremortracker.ui.theme.Slate400
-import com.vvce.tremortracker.ui.theme.Slate50
-import com.vvce.tremortracker.ui.theme.Slate500
-import com.vvce.tremortracker.ui.theme.Slate700
-import com.vvce.tremortracker.ui.theme.Slate800
-import com.vvce.tremortracker.ui.theme.Slate850
-import com.vvce.tremortracker.ui.theme.Slate900
-import com.vvce.tremortracker.ui.theme.Slate950
+import com.vvce.tremortracker.ui.theme.TremorTheme
 import com.vvce.tremortracker.ui.viewmodel.ChatMessage
 import com.vvce.tremortracker.ui.viewmodel.TremorChatViewModel
 
@@ -90,6 +80,7 @@ fun TremorChatScreen(
     chatViewModel: TremorChatViewModel,
     modifier: Modifier = Modifier
 ) {
+    val colors = TremorTheme.colors
     val uiState by chatViewModel.uiState.collectAsState()
     var inputText by rememberSaveable { mutableStateOf("") }
     val listState = rememberLazyListState()
@@ -110,14 +101,14 @@ fun TremorChatScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(Slate950)
+            .background(colors.background)
             .imePadding()
     ) {
         // Minimal single-row header
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(Slate900.copy(alpha = 0.7f))
+                .background(colors.surface)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
@@ -146,12 +137,12 @@ fun TremorChatScreen(
                         text = "Tracker AI",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = Slate50
+                        color = colors.textPrimary
                     )
                     Text(
                         text = "Tremor-focused • Non-diagnostic",
                         fontSize = 11.sp,
-                        color = Slate400
+                        color = colors.textMuted
                     )
                 }
             }
@@ -164,11 +155,11 @@ fun TremorChatScreen(
                     modifier = Modifier
                         .clip(RoundedCornerShape(20.dp))
                         .background(
-                            if (uiState.shareUserData) SignalEmerald.copy(alpha = 0.14f) else Slate850
+                            if (uiState.shareUserData) SignalEmerald.copy(alpha = 0.14f) else colors.surfaceInset
                         )
                         .border(
                             1.dp,
-                            if (uiState.shareUserData) SignalEmerald.copy(alpha = 0.45f) else Slate800,
+                            if (uiState.shareUserData) SignalEmerald.copy(alpha = 0.45f) else colors.border,
                             RoundedCornerShape(20.dp)
                         )
                         .padding(horizontal = 10.dp, vertical = 5.dp),
@@ -178,14 +169,14 @@ fun TremorChatScreen(
                     Icon(
                         imageVector = if (uiState.shareUserData) Icons.Rounded.VerifiedUser else Icons.Rounded.Lock,
                         contentDescription = null,
-                        tint = if (uiState.shareUserData) SignalEmerald else Slate400,
+                        tint = if (uiState.shareUserData) SignalEmerald else colors.textMuted,
                         modifier = Modifier.size(12.dp)
                     )
                     Text(
                         text = if (uiState.shareUserData) "History On" else "Private",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = if (uiState.shareUserData) SignalEmerald else Slate400
+                        color = if (uiState.shareUserData) SignalEmerald else colors.textMuted
                     )
                 }
 
@@ -197,14 +188,14 @@ fun TremorChatScreen(
                         Icon(
                             imageVector = Icons.Rounded.Refresh,
                             contentDescription = "New Chat",
-                            tint = Slate400,
+                            tint = colors.textMuted,
                             modifier = Modifier.size(18.dp)
                         )
                     }
                 }
             }
         }
-        HorizontalDivider(color = Slate800, thickness = 1.dp)
+        HorizontalDivider(color = colors.border, thickness = 1.dp)
 
         // Spacious chat area
         Box(
@@ -247,17 +238,17 @@ fun TremorChatScreen(
                         text = "Ask Tracker AI",
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
-                        color = Slate50
+                        color = colors.textPrimary
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = if (uiState.shareUserData) {
                             "Your cloud tremor history is linked. Ask for trends or test insights."
                         } else {
-                            "Private mode active. Ask tremor questions or enable history in Diagnostics."
+                            "Private mode active. Ask tremor questions or enable history in Settings."
                         },
                         fontSize = 14.sp,
-                        color = Slate400,
+                        color = colors.textMuted,
                         textAlign = TextAlign.Center,
                         lineHeight = 20.sp
                     )
@@ -329,7 +320,7 @@ fun TremorChatScreen(
                     Text(
                         text = err,
                         style = MaterialTheme.typography.bodySmall,
-                        color = Slate200
+                        color = colors.textPrimary
                     )
                 }
             }
@@ -352,8 +343,8 @@ fun TremorChatScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(26.dp))
-                    .background(Slate900)
-                    .border(1.dp, Slate700, RoundedCornerShape(26.dp))
+                    .background(colors.surface)
+                    .border(1.dp, colors.borderStrong, RoundedCornerShape(26.dp))
                     .padding(start = 18.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -367,7 +358,7 @@ fun TremorChatScreen(
                     if (inputText.isEmpty()) {
                         Text(
                             text = "Ask about tremors or results...",
-                            color = Slate500,
+                            color = colors.textMuted,
                             fontSize = 15.sp
                         )
                     }
@@ -375,7 +366,7 @@ fun TremorChatScreen(
                         value = inputText,
                         onValueChange = { inputText = it },
                         textStyle = TextStyle(
-                            color = Slate50,
+                            color = colors.textPrimary,
                             fontSize = 15.sp,
                             lineHeight = 22.sp
                         ),
@@ -409,12 +400,12 @@ fun TremorChatScreen(
                             scaleY = sendScale
                         }
                         .clip(CircleShape)
-                        .background(if (canSend) SignalEmerald else Slate800)
+                        .background(if (canSend) SignalEmerald else colors.surfaceInset)
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.Send,
                         contentDescription = "Send",
-                        tint = if (canSend) Slate950 else Slate400,
+                        tint = if (canSend) Color.White else colors.textMuted,
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -428,12 +419,13 @@ private fun StarterPromptCard(
     text: String,
     onClick: () -> Unit
 ) {
+    val colors = TremorTheme.colors
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(Slate900)
-            .border(1.dp, Slate800, RoundedCornerShape(14.dp))
+            .background(colors.surface)
+            .border(1.dp, colors.border, RoundedCornerShape(14.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -442,14 +434,14 @@ private fun StarterPromptCard(
         Text(
             text = text,
             fontSize = 14.sp,
-            color = Slate200,
+            color = colors.textPrimary,
             fontWeight = FontWeight.Medium,
             modifier = Modifier.weight(1f)
         )
         Icon(
             imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
             contentDescription = null,
-            tint = ElectricCyan,
+            tint = colors.brandBlue,
             modifier = Modifier.size(16.dp)
         )
     }
@@ -460,7 +452,30 @@ private fun ChatBubble(
     message: ChatMessage,
     modifier: Modifier = Modifier
 ) {
-    if (message.isUser) {
+    val colors = TremorTheme.colors
+    if (message.isSystemNotice) {
+        Row(
+            modifier = modifier
+                .fillMaxWidth()
+                .padding(vertical = 2.dp),
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(colors.surfaceInset)
+                    .border(1.dp, colors.border, RoundedCornerShape(999.dp))
+                    .padding(horizontal = 12.dp, vertical = 5.dp)
+            ) {
+                Text(
+                    text = message.text,
+                    fontSize = 11.sp,
+                    color = colors.textMuted,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+        }
+    } else if (message.isUser) {
         Row(
             modifier = modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.End
@@ -471,7 +486,7 @@ private fun ChatBubble(
                     .clip(RoundedCornerShape(18.dp, 18.dp, 4.dp, 18.dp))
                     .background(
                         Brush.linearGradient(
-                            colors = listOf(ClinicalTealDark, ClinicalTeal)
+                            colors = listOf(colors.userBubbleStart, colors.userBubbleEnd)
                         )
                     )
                     .padding(horizontal = 16.dp, vertical = 12.dp)
@@ -511,14 +526,18 @@ private fun ChatBubble(
                 modifier = Modifier
                     .widthIn(max = 310.dp)
                     .clip(RoundedCornerShape(4.dp, 18.dp, 18.dp, 18.dp))
-                    .background(Slate900)
-                    .border(1.dp, Slate800, RoundedCornerShape(4.dp, 18.dp, 18.dp, 18.dp))
+                    .background(colors.surface)
+                    .border(1.dp, colors.border, RoundedCornerShape(4.dp, 18.dp, 18.dp, 18.dp))
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 if (message.usedRecordsCount > 0) {
                     Text(
-                        text = "Used ${message.usedRecordsCount} saved test(s)",
+                        text = if (message.usedRecordsCount == 1) {
+                            "Used 1 active test"
+                        } else {
+                            "Used ${message.usedRecordsCount} active tests"
+                        },
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = SignalEmerald
@@ -527,7 +546,7 @@ private fun ChatBubble(
                 Text(
                     text = message.text,
                     fontSize = 15.sp,
-                    color = Slate50,
+                    color = colors.textPrimary,
                     lineHeight = 22.sp
                 )
             }
@@ -537,6 +556,7 @@ private fun ChatBubble(
 
 @Composable
 private fun TypingIndicatorBubble(modifier: Modifier = Modifier) {
+    val colors = TremorTheme.colors
     val transition = rememberInfiniteTransition(label = "typing_dots")
     val dotOffsets = List(3) { idx ->
         transition.animateFloat(
@@ -578,7 +598,7 @@ private fun TypingIndicatorBubble(modifier: Modifier = Modifier) {
         Row(
             modifier = Modifier
                 .clip(RoundedCornerShape(4.dp, 18.dp, 18.dp, 18.dp))
-                .background(Slate900)
+                .background(colors.surface)
                 .border(1.dp, SignalEmerald.copy(alpha = 0.35f), RoundedCornerShape(4.dp, 18.dp, 18.dp, 18.dp))
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,

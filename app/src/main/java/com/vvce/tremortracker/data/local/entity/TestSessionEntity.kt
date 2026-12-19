@@ -33,5 +33,7 @@ data class TestSessionEntity(
     val mlElevatedWindowCount: Int? = null,
     val mlLatencyMs: Long? = null,
     val spikeCount: Int? = null,
-    val tremorBurdenPercent: Float? = null
+    val tremorBurdenPercent: Float? = null,
+    val remoteId: String? = null,
+    val ownerUserId: String = ""
 )

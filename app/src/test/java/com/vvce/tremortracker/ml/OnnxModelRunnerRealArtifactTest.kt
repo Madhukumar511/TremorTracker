@@ -40,6 +40,7 @@ class OnnxModelRunnerRealArtifactTest {
     fun testRealPackagedArtifactLoadsAndRunsInference() {
         val modelFile = findModelAssetFile()
         assertTrue("Model file must exist and be non-empty", modelFile.exists() && modelFile.length() > 0)
+        assertTrue("Model file must stay within <= 1 MiB mobile budget (was ${modelFile.length()} bytes)", modelFile.length() <= 1_048_576L)
 
         val loader = createRealAssetLoader(modelFile)
         val runner = OnnxModelRunner(loader, modelFile.name)
@@ -49,13 +50,16 @@ class OnnxModelRunnerRealArtifactTest {
         assertTrue("Model must reach Ready state, but was: $state", state is ModelLifecycleState.Ready)
         val readyState = state as ModelLifecycleState.Ready
         assertEquals("float_input", readyState.inputName)
-        assertEquals(6, readyState.expectedFeatureCount)
+        assertEquals(18, readyState.expectedFeatureCount)
         assertTrue(readyState.outputNames.contains("label"))
         assertTrue(readyState.outputNames.contains("probabilities"))
 
-        // Test with quiescent baseline feature vector (expected: class 0 Control / Low Risk)
-        // [dominant_freq, tremor_power, tremor_ratio, rms_accel, jerk, entropy]
-        val baselineFeatures = floatArrayOf(4.5f, 0.001f, 0.05f, 0.02f, 0.15f, 0.90f)
+        // Test with quiescent baseline 18-feature vector (expected: class 0 Control / Low Risk)
+        val baselineFeatures = floatArrayOf(
+            4.6875f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+            0.007071f, 0.0f, 0.196942f, 0.0f, 0.357633f, 0.0f,
+            0.967404f, 0.000054f, 1.0f, 0.953718f, 0.984127f, 0.0f
+        )
         val baselineResult = runner.runInference(baselineFeatures)
 
         assertTrue("Inference must succeed, but got: $baselineResult", baselineResult is InferenceResult.Success)
@@ -76,8 +80,12 @@ class OnnxModelRunnerRealArtifactTest {
         assertTrue("Latency must be positive, was: ${success.executionTimeMs} ms", success.executionTimeMs >= 0)
         assertEquals("Single inference windowCount must be 1", 1, success.windowCount)
 
-        // Test with elevated rhythmic tremor feature vector (expected: class 1 Elevated Tremor Risk)
-        val tremorFeatures = floatArrayOf(5.2f, 0.25f, 0.85f, 0.65f, 4.2f, 0.40f)
+        // Test with elevated 5 Hz rhythmic tremor 18-feature vector (expected: class 1 Elevated Tremor Risk)
+        val tremorFeatures = floatArrayOf(
+            5.078125f, 5.025423f, 0.001919f, 0.999986f, 0.999928f, 0.000013f,
+            0.365057f, 0.388892f, 11.260335f, 0.333626f, 0.358252f, 13.560704f,
+            0.985601f, 0.000092f, 1.0f, 0.96f, 1.0f, 0.151235f
+        )
         val tremorResult = runner.runInference(tremorFeatures)
         assertTrue(tremorResult is InferenceResult.Success)
         val tremorSuccess = tremorResult as InferenceResult.Success
@@ -115,15 +123,27 @@ class OnnxModelRunnerRealArtifactTest {
                 endTimestampNs = (idx * 2_500_000_000L) + 5_000_000_000L,
                 features = TremorFeatures(
                     dominantFrequencyHz = feats[0],
-                    tremorBandPower = feats[1],
-                    totalBandPower = feats[1] / feats[2].coerceAtLeast(0.01f),
-                    tremorBandPowerRatio = feats[2],
-                    rmsAcceleration = feats[3],
+                    tremorBandPower = feats[17],
+                    totalBandPower = feats[17] / feats[3].coerceAtLeast(0.01f),
+                    tremorBandPowerRatio = feats[3],
+                    rmsAcceleration = feats[6],
                     variance = 0.0f,
                     standardDeviation = 0.0f,
                     energy = 0.0f,
-                    jerk = feats[4],
-                    spectralEntropy = feats[5]
+                    jerk = feats[8],
+                    spectralEntropy = feats[9],
+                    logTremorBandPower = feats[1],
+                    logLowBandPower = feats[2],
+                    coreBandPowerRatio = feats[4],
+                    logLowToTremorRatio = feats[5],
+                    rmsDrift3d = feats[7],
+                    spectralEntropyTremor = feats[10],
+                    peakProminence = feats[11],
+                    peakSharpness = feats[12],
+                    spectralFlatness = feats[13],
+                    axisPolarization = feats[14],
+                    autocorrPeak3d = feats[15],
+                    temporalStationarity = feats[16]
                 ),
                 baselineRuleClassification = TremorClassification.INCONCLUSIVE
             )
@@ -182,7 +202,8 @@ class OnnxModelRunnerRealArtifactTest {
 
         val success = inferenceResult as InferenceResult.Success
         assertEquals(5, success.windowCount)
-        assertTrue(success.elevatedWindowsCount in 0..5)
+        assertEquals(5, success.elevatedWindowsCount)
+        assertEquals(1, success.predictedClassIndex)
         assertEquals(2, success.probabilities!!.size)
 
         val p0 = success.probabilities!![0]
@@ -191,6 +212,22 @@ class OnnxModelRunnerRealArtifactTest {
         assertTrue(p1 in 0.0f..1.0f)
         assertEquals(1.0f, p0 + p1, 0.01f)
         assertTrue(success.executionTimeMs >= 0)
+
+        // Verify purely horizontal 5 Hz tremor orthogonal to 9.81 gravity does not vanish
+        val horizSamples = (0 until totalSamples).map { i ->
+            val t = i / fs
+            SynchronizedImuSample(
+                timestampNs = i * 20_000_000L,
+                accelX = (0.55f * sin(2.0 * PI * 5.0 * t)).toFloat(),
+                accelY = 0.0f,
+                accelZ = 9.81f,
+                accelAccuracy = 3
+            )
+        }
+        val horizDsp = TremorDspPipeline.processSession(horizSamples, targetFs = 50.0f)
+        val horizInference = runner.runSessionWindowInference(horizDsp.windows) as InferenceResult.Success
+        assertEquals(1, horizInference.predictedClassIndex)
+        assertEquals(5, horizInference.elevatedWindowsCount)
 
         runner.close()
     }

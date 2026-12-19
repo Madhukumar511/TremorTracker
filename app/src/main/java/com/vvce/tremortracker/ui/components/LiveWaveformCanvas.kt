@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -40,14 +41,7 @@ import com.vvce.tremortracker.ui.theme.AxisXColor
 import com.vvce.tremortracker.ui.theme.AxisYColor
 import com.vvce.tremortracker.ui.theme.AxisZColor
 import com.vvce.tremortracker.ui.theme.ClinicalTeal
-import com.vvce.tremortracker.ui.theme.ClinicalTealLight
-import com.vvce.tremortracker.ui.theme.ElectricCyan
-import com.vvce.tremortracker.ui.theme.Slate200
-import com.vvce.tremortracker.ui.theme.Slate400
-import com.vvce.tremortracker.ui.theme.Slate700
-import com.vvce.tremortracker.ui.theme.Slate800
-import com.vvce.tremortracker.ui.theme.Slate900
-import com.vvce.tremortracker.ui.theme.Slate950
+import com.vvce.tremortracker.ui.theme.TremorTheme
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.max
@@ -66,6 +60,7 @@ fun LiveWaveformCanvas(
     modifier: Modifier = Modifier,
     rawMaxRangeMps2: Float = 15f
 ) {
+    val colors = TremorTheme.colors
     val latest = samples.lastOrNull()
     var acCenteredMode by remember { mutableStateOf(true) }
 
@@ -106,9 +101,9 @@ fun LiveWaveformCanvas(
 
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(Slate900)
-            .border(1.dp, Slate800, RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(18.dp))
+            .background(colors.surface)
+            .border(1.dp, colors.border, RoundedCornerShape(18.dp))
             .padding(14.dp)
     ) {
         // Header with live status and AC/Raw toggle
@@ -127,12 +122,12 @@ fun LiveWaveformCanvas(
                     modifier = Modifier
                         .size(8.dp)
                         .clip(CircleShape)
-                        .background(if (samples.isNotEmpty()) ElectricCyan else Slate700)
+                        .background(if (samples.isNotEmpty()) colors.brandBlue else colors.borderStrong)
                 )
                 Text(
                     text = "LIVE IMU WAVEFORM",
                     style = MaterialTheme.typography.labelSmall,
-                    color = ElectricCyan,
+                    color = colors.brandBlue,
                     letterSpacing = 1.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -142,8 +137,8 @@ fun LiveWaveformCanvas(
             Row(
                 modifier = Modifier
                     .clip(RoundedCornerShape(8.dp))
-                    .background(Slate950)
-                    .border(1.dp, Slate800, RoundedCornerShape(8.dp))
+                    .background(colors.surfaceInset)
+                    .border(1.dp, colors.border, RoundedCornerShape(8.dp))
                     .padding(2.dp),
                 horizontalArrangement = Arrangement.spacedBy(2.dp)
             ) {
@@ -174,7 +169,7 @@ fun LiveWaveformCanvas(
             Text(
                 text = "m/s²",
                 fontSize = 10.sp,
-                color = Slate400
+                color = colors.textMuted
             )
         }
 
@@ -182,21 +177,30 @@ fun LiveWaveformCanvas(
         val pathX = remember { Path() }
         val pathY = remember { Path() }
         val pathZ = remember { Path() }
-        val gridLineColor = Slate800.copy(alpha = 0.7f)
-        val vGridLineColor = gridLineColor.copy(alpha = 0.45f)
-        val midLineColor = ElectricCyan.copy(alpha = 0.35f)
+        val gridLineColor = colors.border.copy(alpha = 0.85f)
+        val vGridLineColor = colors.border.copy(alpha = 0.55f)
+        val midLineColor = colors.brandBlue.copy(alpha = 0.35f)
+        val plotStart = if (colors.isDark) Color(0xFF060A12) else Color(0xFFF6F9FF)
+        val plotEnd = if (colors.isDark) Color(0xFF0A101D) else Color(0xFFEDF3FC)
+        val plotBrush = remember(plotStart, plotEnd) {
+            Brush.verticalGradient(colors = listOf(plotStart, plotEnd))
+        }
+        val strokeWidthPx = with(LocalDensity.current) { 2.0.dp.toPx() }
+        val strokeStyle = remember(strokeWidthPx) {
+            Stroke(
+                width = strokeWidthPx,
+                cap = StrokeCap.Round,
+                join = StrokeJoin.Round
+            )
+        }
 
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(148.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(Color(0xFF060A12), Color(0xFF0A101D))
-                    )
-                )
-                .border(1.dp, Slate800, RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(12.dp))
+                .background(plotBrush)
+                .border(1.dp, colors.border, RoundedCornerShape(12.dp))
         ) {
             Canvas(modifier = Modifier.matchParentSize()) {
                 val width = size.width
@@ -264,11 +268,6 @@ fun LiveWaveformCanvas(
                     }
                 }
 
-                val strokeStyle = Stroke(
-                    width = 2.0.dp.toPx(),
-                    cap = StrokeCap.Round,
-                    join = StrokeJoin.Round
-                )
                 drawPath(pathX, AxisXColor, style = strokeStyle)
                 drawPath(pathY, AxisYColor, style = strokeStyle)
                 drawPath(pathZ, AxisZColor, style = strokeStyle)
@@ -284,7 +283,7 @@ fun LiveWaveformCanvas(
                     Text(
                         text = "Awaiting real accelerometer stream…",
                         style = MaterialTheme.typography.bodySmall,
-                        color = Slate400
+                        color = colors.textMuted
                     )
                 }
             }
@@ -305,7 +304,7 @@ fun LiveWaveformCanvas(
             Text(
                 text = scaleText,
                 style = MaterialTheme.typography.labelSmall,
-                color = Slate400,
+                color = colors.textMuted,
                 fontSize = 10.sp
             )
             Text(
@@ -316,7 +315,7 @@ fun LiveWaveformCanvas(
                     "0 samples"
                 },
                 style = MaterialTheme.typography.labelSmall,
-                color = Slate400,
+                color = colors.textMuted,
                 fontSize = 10.sp
             )
         }
@@ -336,10 +335,11 @@ private fun WaveformModeChip(
     selected: Boolean,
     onClick: () -> Unit
 ) {
+    val colors = TremorTheme.colors
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(6.dp))
-            .background(if (selected) ClinicalTeal.copy(alpha = 0.25f) else Color.Transparent)
+            .background(if (selected) colors.brandBlue.copy(alpha = 0.16f) else Color.Transparent)
             .clickable(onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 3.dp)
     ) {
@@ -347,13 +347,14 @@ private fun WaveformModeChip(
             text = label,
             fontSize = 10.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            color = if (selected) ClinicalTealLight else Slate400
+            color = if (selected) colors.brandBlue else colors.textMuted
         )
     }
 }
 
 @Composable
 private fun LegendBadge(label: String, color: Color, value: Float?) {
+    val colors = TremorTheme.colors
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp)
@@ -361,8 +362,8 @@ private fun LegendBadge(label: String, color: Color, value: Float?) {
         Box(
             modifier = Modifier
                 .clip(RoundedCornerShape(4.dp))
-                .background(color.copy(alpha = 0.18f))
-                .border(0.8.dp, color.copy(alpha = 0.8f), RoundedCornerShape(4.dp))
+                .background(color.copy(alpha = 0.14f))
+                .border(0.8.dp, color.copy(alpha = 0.7f), RoundedCornerShape(4.dp))
                 .padding(horizontal = 5.dp, vertical = 1.dp)
         ) {
             Text(
@@ -377,7 +378,7 @@ private fun LegendBadge(label: String, color: Color, value: Float?) {
             style = TextStyle(
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Medium,
-                color = Slate200,
+                color = colors.textSecondary,
                 fontFeatureSettings = "tnum"
             )
         )

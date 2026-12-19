@@ -2,47 +2,73 @@
   "dataset_files": [
     "data/tremor_vs_voluntary_features.csv"
   ],
-  "task": "Active Observable Tremor vs. Control / Voluntary Motion (Non-Diagnostic)",
-  "cv_strategy": "Subject-Disjoint Stratified 5-Fold (Unfiltered Validation)",
-  "num_samples": 16860,
+  "aug_dataset": "data/augmented_train_features.csv",
+  "feature_count": 18,
+  "feature_names": [
+    "dominant_frequency_hz",
+    "log_tremor_band_power",
+    "log_low_band_power",
+    "tremor_band_power_ratio",
+    "core_band_power_ratio",
+    "log_low_to_tremor_ratio",
+    "rms_acceleration_3d",
+    "rms_drift_3d",
+    "jerk_3d",
+    "spectral_entropy_broad",
+    "spectral_entropy_tremor",
+    "peak_prominence",
+    "peak_sharpness",
+    "spectral_flatness",
+    "axis_polarization",
+    "autocorr_peak_3d",
+    "temporal_stationarity",
+    "tremor_band_power"
+  ],
+  "task": "Active Observable Tremor vs. Control / Voluntary Motion (Teacher-Distilled 3-Axis SO(3))",
+  "cv_strategy": "Subject-Disjoint Stratified 5-Fold (Unfiltered Real Validation, Zero Teacher Leakage)",
+  "num_samples": 22383,
   "num_subjects": 104,
+  "num_augmented_train_samples": 6867,
   "n_splits": 5,
-  "selected_model": "RandomForest (Depth-3 Subject-Balanced)",
+  "selected_model": "DistilledCompactStack (Soft HGB+RF, <=1MB)",
   "models": {
     "BandPowerBaseline (Rule)": {
       "name": "BandPowerBaseline (Rule)",
       "full_unfiltered": {
-        "accuracy": 0.8011631724115658,
-        "balanced_accuracy": 0.45571124406795704,
-        "balanced_accuracy_std": 0.0314454792398567,
-        "macro_precision": 0.48138169098670547,
-        "macro_f1": 0.4658063361567094,
-        "auroc_mean": 0.4557112440679571,
-        "auroc_std": 0.031445479239856695,
+        "accuracy": 0.9152993710690189,
+        "balanced_accuracy": 0.5962089228505758,
+        "balanced_accuracy_std": 0.044362303966304244,
+        "macro_precision": 0.6002738574166528,
+        "macro_f1": 0.5939310735501069,
+        "auroc_mean": 0.5962089228505759,
+        "auroc_std": 0.044362303966304285,
+        "pr_auc_mean": 0.11347944568148657,
         "confusion_matrix": [
           [
-            13386,
-            2109
+            20107,
+            911
           ],
           [
-            1259,
-            106
+            993,
+            372
           ]
         ]
       },
       "observable_subset": {
-        "accuracy": 0.8379456524134973,
-        "balanced_accuracy": 0.4801185844184818,
-        "macro_f1": 0.4836247228555631,
-        "auroc_mean": 0.4801185844184818,
-        "recall": 0.09639885222381636
+        "accuracy": 0.9333648424792317,
+        "balanced_accuracy": 0.6507896949691775,
+        "macro_f1": 0.6219252057977989,
+        "auroc_mean": 0.6507896949691775,
+        "recall": 0.34500191925629714
       },
       "external_pads": {
-        "pads_tremordom_n": 191,
-        "pads_tremordom_recall": 0.418848167539267,
-        "pads_hc_n": 1580,
-        "pads_hc_specificity": 0.9981012658227848,
-        "pads_hc_fpr": 0.0018987341772151898
+        "pads_tremordom_n": 671,
+        "pads_tremordom_recall": 0.8897168405365127,
+        "pads_et_n": 448,
+        "pads_et_recall": 0.8571428571428571,
+        "pads_hc_n": 7103,
+        "pads_hc_specificity": 0.9436857665775025,
+        "pads_hc_fpr": 0.056314233422497535
       },
       "num_classes": 2,
       "class_names": [
@@ -50,40 +76,43 @@
         "Elevated Tremor Risk"
       ]
     },
-    "LogisticRegression": {
-      "name": "LogisticRegression",
+    "HeavyTeacherEnsemble (Unconstrained Teacher)": {
+      "name": "HeavyTeacherEnsemble (Unconstrained Teacher)",
       "full_unfiltered": {
-        "accuracy": 0.8744406904881284,
-        "balanced_accuracy": 0.7727943400942353,
-        "balanced_accuracy_std": 0.14365751577026242,
-        "macro_precision": 0.6617730325898558,
-        "macro_f1": 0.6750479698794128,
-        "auroc_mean": 0.8423416651867536,
-        "auroc_std": 0.16048120074093164,
+        "accuracy": 0.96297018590996,
+        "balanced_accuracy": 0.8301929934808726,
+        "balanced_accuracy_std": 0.1364411485180106,
+        "macro_precision": 0.7862227409938869,
+        "macro_f1": 0.7979945225779941,
+        "auroc_mean": 0.9687435863250784,
+        "auroc_std": 0.024722102005492026,
+        "pr_auc_mean": 0.6970738115840611,
         "confusion_matrix": [
           [
-            13703,
-            1792
+            20509,
+            509
           ],
           [
-            312,
-            1053
+            323,
+            1042
           ]
         ]
       },
       "observable_subset": {
-        "accuracy": 0.8835441600826099,
-        "balanced_accuracy": 0.7989213607249634,
-        "macro_f1": 0.6247108253916881,
-        "auroc_mean": 0.8795333095640689,
-        "recall": 0.7136084352440163
+        "accuracy": 0.9724690779503116,
+        "balanced_accuracy": 0.8934303166512058,
+        "macro_f1": 0.8114448867296818,
+        "auroc_mean": 0.9853235701107119,
+        "recall": 0.8111464480582704
       },
       "external_pads": {
-        "pads_tremordom_n": 191,
-        "pads_tremordom_recall": 0.5706806282722513,
-        "pads_hc_n": 1580,
-        "pads_hc_specificity": 0.9784810126582278,
-        "pads_hc_fpr": 0.021518987341772152
+        "pads_tremordom_n": 671,
+        "pads_tremordom_recall": 0.7883755588673621,
+        "pads_et_n": 448,
+        "pads_et_recall": 0.7455357142857143,
+        "pads_hc_n": 7103,
+        "pads_hc_specificity": 0.9563564690975644,
+        "pads_hc_fpr": 0.04364353090243559
       },
       "num_classes": 2,
       "class_names": [
@@ -91,40 +120,43 @@
         "Elevated Tremor Risk"
       ]
     },
-    "RandomForest (Depth-3 Subject-Balanced)": {
-      "name": "RandomForest (Depth-3 Subject-Balanced)",
+    "v2 GroupStackedEnsemble (Non-Distilled Ref)": {
+      "name": "v2 GroupStackedEnsemble (Non-Distilled Ref)",
       "full_unfiltered": {
-        "accuracy": 0.8747770479843521,
-        "balanced_accuracy": 0.6513100113592973,
-        "balanced_accuracy_std": 0.055333409080254047,
-        "macro_precision": 0.6185210814536444,
-        "macro_f1": 0.6220781515753643,
-        "auroc_mean": 0.7954407384751867,
-        "auroc_std": 0.05218030610517909,
+        "accuracy": 0.9572242670048322,
+        "balanced_accuracy": 0.8462940342314955,
+        "balanced_accuracy_std": 0.13524690286566893,
+        "macro_precision": 0.7664141241244323,
+        "macro_f1": 0.7898844635687975,
+        "auroc_mean": 0.9707795878592618,
+        "auroc_std": 0.02301881303209852,
+        "pr_auc_mean": 0.7203252275799304,
         "confusion_matrix": [
           [
-            14143,
-            1352
+            20342,
+            676
           ],
           [
-            761,
-            604
+            285,
+            1080
           ]
         ]
       },
       "observable_subset": {
-        "accuracy": 0.915111043235372,
-        "balanced_accuracy": 0.9427730813000128,
-        "macro_f1": 0.6867404183792852,
-        "auroc_mean": 0.989107063175729,
-        "recall": 0.9728571428571428
+        "accuracy": 0.9657495749881428,
+        "balanced_accuracy": 0.9069904442927026,
+        "macro_f1": 0.796207212632927,
+        "auroc_mean": 0.9872646375592764,
+        "recall": 0.8462057589225147
       },
       "external_pads": {
-        "pads_tremordom_n": 191,
-        "pads_tremordom_recall": 0.8219895287958116,
-        "pads_hc_n": 1580,
-        "pads_hc_specificity": 0.9873417721518988,
-        "pads_hc_fpr": 0.012658227848101266
+        "pads_tremordom_n": 671,
+        "pads_tremordom_recall": 0.8360655737704918,
+        "pads_et_n": 448,
+        "pads_et_recall": 0.7879464285714286,
+        "pads_hc_n": 7103,
+        "pads_hc_specificity": 0.9396029846543714,
+        "pads_hc_fpr": 0.06039701534562861
       },
       "num_classes": 2,
       "class_names": [
@@ -132,40 +164,43 @@
         "Elevated Tremor Risk"
       ]
     },
-    "GradientBoosting (Depth-2 Subject-Balanced)": {
-      "name": "GradientBoosting (Depth-2 Subject-Balanced)",
+    "DistilledMLPStudent (KL Neural, <=150KB)": {
+      "name": "DistilledMLPStudent (KL Neural, <=150KB)",
       "full_unfiltered": {
-        "accuracy": 0.9049474578255486,
-        "balanced_accuracy": 0.6692338851497082,
-        "balanced_accuracy_std": 0.05452930007402559,
-        "macro_precision": 0.66358385194126,
-        "macro_f1": 0.659385632285722,
-        "auroc_mean": 0.7115462164309602,
-        "auroc_std": 0.12816857532011933,
+        "accuracy": 0.9608428608099884,
+        "balanced_accuracy": 0.8379073293621321,
+        "balanced_accuracy_std": 0.13188184044304666,
+        "macro_precision": 0.7724570978905247,
+        "macro_f1": 0.7955398446133909,
+        "auroc_mean": 0.9649930327644715,
+        "auroc_std": 0.028842081303936448,
+        "pr_auc_mean": 0.7118350385251592,
         "confusion_matrix": [
           [
-            14640,
-            855
+            20420,
+            598
           ],
           [
-            757,
-            608
+            280,
+            1085
           ]
         ]
       },
       "observable_subset": {
-        "accuracy": 0.9465992494856523,
-        "balanced_accuracy": 0.9665098123970891,
-        "macro_f1": 0.7493556954790981,
-        "auroc_mean": 0.9919358158630203,
-        "recall": 0.9882352941176471
+        "accuracy": 0.9687589546249082,
+        "balanced_accuracy": 0.8976362982002716,
+        "macro_f1": 0.801887107538129,
+        "auroc_mean": 0.9858697329581954,
+        "recall": 0.8238410315025153
       },
       "external_pads": {
-        "pads_tremordom_n": 191,
-        "pads_tremordom_recall": 0.6492146596858639,
-        "pads_hc_n": 1580,
-        "pads_hc_specificity": 0.989240506329114,
-        "pads_hc_fpr": 0.010759493670886076
+        "pads_tremordom_n": 671,
+        "pads_tremordom_recall": 0.7570789865871833,
+        "pads_et_n": 448,
+        "pads_et_recall": 0.6964285714285714,
+        "pads_hc_n": 7103,
+        "pads_hc_specificity": 0.9498803322539772,
+        "pads_hc_fpr": 0.050119667746022806
       },
       "num_classes": 2,
       "class_names": [
@@ -173,40 +208,89 @@
         "Elevated Tremor Risk"
       ]
     },
-    "SVM (RBF)": {
-      "name": "SVM (RBF)",
+    "DistilledCompactStack (Soft HGB+RF, <=1MB)": {
+      "name": "DistilledCompactStack (Soft HGB+RF, <=1MB)",
       "full_unfiltered": {
-        "accuracy": 0.9381084771519937,
-        "balanced_accuracy": 0.6606428020326514,
-        "balanced_accuracy_std": 0.1037815258986955,
-        "macro_precision": 0.7938642089435224,
-        "macro_f1": 0.6905026549815958,
-        "auroc_mean": 0.9003734580257404,
-        "auroc_std": 0.10770271837008343,
+        "accuracy": 0.9594021487895559,
+        "balanced_accuracy": 0.8562387561598289,
+        "balanced_accuracy_std": 0.12423990735217573,
+        "macro_precision": 0.7782380046261735,
+        "macro_f1": 0.802296792665303,
+        "auroc_mean": 0.9712074436292815,
+        "auroc_std": 0.022753259992284437,
+        "pr_auc_mean": 0.7167317001989801,
         "confusion_matrix": [
           [
-            15348,
-            147
+            20375,
+            643
           ],
           [
-            922,
-            443
+            269,
+            1096
           ]
         ]
       },
       "observable_subset": {
-        "accuracy": 0.97317610635917,
-        "balanced_accuracy": 0.7301858446705429,
-        "macro_f1": 0.7386826487920031,
-        "auroc_mean": 0.9439040851714907,
-        "recall": 0.46986882557901205
+        "accuracy": 0.9676168683696458,
+        "balanced_accuracy": 0.9166329739712447,
+        "macro_f1": 0.8079225458865054,
+        "auroc_mean": 0.9878361560551259,
+        "recall": 0.8638796285869297
       },
       "external_pads": {
-        "pads_tremordom_n": 191,
-        "pads_tremordom_recall": 0.2670157068062827,
-        "pads_hc_n": 1580,
-        "pads_hc_specificity": 0.9981012658227848,
-        "pads_hc_fpr": 0.0018987341772151898
+        "pads_tremordom_n": 671,
+        "pads_tremordom_recall": 0.834575260804769,
+        "pads_et_n": 448,
+        "pads_et_recall": 0.7946428571428571,
+        "pads_hc_n": 7103,
+        "pads_hc_specificity": 0.9432634098268338,
+        "pads_hc_fpr": 0.05673659017316627
+      },
+      "num_classes": 2,
+      "class_names": [
+        "Control / Low Risk",
+        "Elevated Tremor Risk"
+      ],
+      "onnx_size_kb": 712.25,
+      "inference_5win_ms": 0.4651
+    },
+    "HybridDistilledStudent (Soft HGB+RF + KL-MLP, <=1MB)": {
+      "name": "HybridDistilledStudent (Soft HGB+RF + KL-MLP, <=1MB)",
+      "full_unfiltered": {
+        "accuracy": 0.9611290097043046,
+        "balanced_accuracy": 0.8532312631128871,
+        "balanced_accuracy_std": 0.12537974359468923,
+        "macro_precision": 0.7826770772207432,
+        "macro_f1": 0.8048944541775086,
+        "auroc_mean": 0.9727876863688808,
+        "auroc_std": 0.022960769153523554,
+        "pr_auc_mean": 0.7284109450955116,
+        "confusion_matrix": [
+          [
+            20417,
+            601
+          ],
+          [
+            272,
+            1093
+          ]
+        ]
+      },
+      "observable_subset": {
+        "accuracy": 0.9694290932460051,
+        "balanced_accuracy": 0.9156783958359773,
+        "macro_f1": 0.8126364751220354,
+        "auroc_mean": 0.9882440311568172,
+        "recall": 0.859982057508037
+      },
+      "external_pads": {
+        "pads_tremordom_n": 671,
+        "pads_tremordom_recall": 0.8226527570789866,
+        "pads_et_n": 448,
+        "pads_et_recall": 0.7834821428571429,
+        "pads_hc_n": 7103,
+        "pads_hc_specificity": 0.9466422638321836,
+        "pads_hc_fpr": 0.053357736167816416
       },
       "num_classes": 2,
       "class_names": [

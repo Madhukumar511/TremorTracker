@@ -12,7 +12,20 @@ val Slate500 = Color(0xFF64748B)
 val Slate400 = Color(0xFF94A3B8)
 val Slate300 = Color(0xFFCBD5E1)
 val Slate200 = Color(0xFFE2E8F0)
+val Slate100 = Color(0xFFF1F5F9)
 val Slate50 = Color(0xFFF8FAFC)
+
+val LightBg = Color(0xFFF3F6FC)
+val LightSurface = Color(0xFFFFFFFF)
+val LightSurfaceElevated = Color(0xFFF8FAFC)
+val LightSurfaceInset = Color(0xFFEEF3FB)
+val LightBorder = Color(0xFFE2E8F0)
+val LightBorderStrong = Color(0xFFCBD5E1)
+
+val ClinicalBlue = Color(0xFF2563EB)
+val ClinicalBlueDark = Color(0xFF1D4ED8)
+val ClinicalGreen = Color(0xFF059669)
+val ClinicalGreenLight = Color(0xFF10B981)
 
 val ClinicalTeal = Color(0xFF0D9488)
 val ClinicalTealLight = Color(0xFF14B8A6)
@@ -28,6 +41,6 @@ val SignalEmerald = Color(0xFF10B981)
 val SignalBlue = Color(0xFF3B82F6)
 
 // Axis colors for tri-axial waveform
-val AxisXColor = Color(0xFF06B6D4) // Cyan
-val AxisYColor = Color(0xFF10B981) // Emerald
-val AxisZColor = Color(0xFFF43F5E) // Coral
+val AxisXColor = Color(0xFF0284C7)
+val AxisYColor = Color(0xFF10B981)
+val AxisZColor = SignalRed

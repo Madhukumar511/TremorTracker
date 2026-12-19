@@ -46,14 +46,9 @@ import com.vvce.tremortracker.data.local.entity.TestSessionEntity
 import com.vvce.tremortracker.data.model.TestType
 import com.vvce.tremortracker.ui.theme.ClinicalTeal
 import com.vvce.tremortracker.ui.theme.ClinicalTealLight
-import com.vvce.tremortracker.ui.theme.ElectricCyan
 import com.vvce.tremortracker.ui.theme.SignalCoral
 import com.vvce.tremortracker.ui.theme.SignalEmerald
-import com.vvce.tremortracker.ui.theme.Slate200
-import com.vvce.tremortracker.ui.theme.Slate400
-import com.vvce.tremortracker.ui.theme.Slate800
-import com.vvce.tremortracker.ui.theme.Slate900
-import com.vvce.tremortracker.ui.theme.Slate950
+import com.vvce.tremortracker.ui.theme.TremorTheme
 import com.vvce.tremortracker.ui.viewmodel.MainViewModel
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -64,20 +59,22 @@ fun HistoryScreen(
     viewModel: MainViewModel,
     modifier: Modifier = Modifier
 ) {
+    val colors = TremorTheme.colors
     val allSessions by viewModel.allSessions.collectAsState()
     var filterType by remember { mutableStateOf<TestType?>(null) }
     var sessionToDelete by remember { mutableStateOf<TestSessionEntity?>(null) }
 
-    val filteredSessions = if (filterType == null) {
-        allSessions
-    } else {
-        allSessions.filter { it.testType == filterType }
+    val filteredSessions = remember(allSessions, filterType) {
+        if (filterType == null) allSessions else allSessions.filter { it.testType == filterType }
     }
+    val restingCount = remember(allSessions) { allSessions.count { it.testType == TestType.RESTING } }
+    val posturalCount = remember(allSessions) { allSessions.count { it.testType == TestType.POSTURAL } }
+    val dailyCount = remember(allSessions) { allSessions.count { it.testType == TestType.CONTINUOUS_MONITOR } }
 
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(colors.background)
             .padding(horizontal = 16.dp),
         contentPadding = PaddingValues(vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -87,7 +84,7 @@ fun HistoryScreen(
                 Text(
                     text = "SESSION ARCHIVE",
                     style = MaterialTheme.typography.labelSmall,
-                    color = ElectricCyan,
+                    color = colors.brandBlue,
                     letterSpacing = 1.2.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -95,7 +92,7 @@ fun HistoryScreen(
                     text = "Assessment History",
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White
+                    color = colors.textPrimary
                 )
             }
         }
@@ -115,21 +112,21 @@ fun HistoryScreen(
                 }
                 item {
                     HistoryFilterChip(
-                        label = "Resting (${allSessions.count { it.testType == TestType.RESTING }})",
+                        label = "Resting ($restingCount)",
                         isSelected = filterType == TestType.RESTING,
                         onClick = { filterType = TestType.RESTING }
                     )
                 }
                 item {
                     HistoryFilterChip(
-                        label = "Postural (${allSessions.count { it.testType == TestType.POSTURAL }})",
+                        label = "Postural ($posturalCount)",
                         isSelected = filterType == TestType.POSTURAL,
                         onClick = { filterType = TestType.POSTURAL }
                     )
                 }
                 item {
                     HistoryFilterChip(
-                        label = "Daily (${allSessions.count { it.testType == TestType.CONTINUOUS_MONITOR }})",
+                        label = "Daily ($dailyCount)",
                         isSelected = filterType == TestType.CONTINUOUS_MONITOR,
                         onClick = { filterType = TestType.CONTINUOUS_MONITOR }
                     )
@@ -143,8 +140,8 @@ fun HistoryScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
-                        .background(Slate900)
-                        .border(1.dp, Slate800, RoundedCornerShape(16.dp))
+                        .background(colors.surface)
+                        .border(1.dp, colors.border, RoundedCornerShape(16.dp))
                         .padding(vertical = 44.dp, horizontal = 20.dp),
                     contentAlignment = Alignment.Center
                 ) {
@@ -155,19 +152,19 @@ fun HistoryScreen(
                         Icon(
                             Icons.Default.DateRange,
                             contentDescription = null,
-                            tint = Slate400,
+                            tint = colors.textMuted,
                             modifier = Modifier.size(40.dp)
                         )
                         Text(
                             text = "No recorded sessions found",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
-                            color = Slate200
+                            color = colors.textPrimary
                         )
                         Text(
-                            text = "Completed trials saved to Room will appear here for inspection.",
+                            text = "Completed trials saved locally & in cloud will appear here.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = Slate400
+                            color = colors.textMuted
                         )
                     }
                 }
@@ -188,7 +185,7 @@ fun HistoryScreen(
         AlertDialog(
             onDismissRequest = { sessionToDelete = null },
             title = { Text("Delete Assessment Record?") },
-            text = { Text("Are you sure you want to permanently delete this ${session.testType.displayName} trial from local storage?") },
+            text = { Text("Are you sure you want to permanently delete this ${session.testType.displayName} trial from your saved history (local and cloud)?") },
             confirmButton = {
                 Button(
                     onClick = {
@@ -205,7 +202,7 @@ fun HistoryScreen(
                     Text("Cancel")
                 }
             },
-            containerColor = Slate900
+            containerColor = colors.surface
         )
     }
 }
@@ -216,11 +213,12 @@ private fun HistoryFilterChip(
     isSelected: Boolean,
     onClick: () -> Unit
 ) {
+    val colors = TremorTheme.colors
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(16.dp))
-            .background(if (isSelected) ClinicalTeal else Slate900)
-            .border(1.dp, if (isSelected) ClinicalTealLight else Slate800, RoundedCornerShape(16.dp))
+            .background(if (isSelected) colors.brandBlue else colors.surface)
+            .border(1.dp, if (isSelected) colors.brandBlue else colors.border, RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 7.dp)
     ) {
@@ -228,7 +226,7 @@ private fun HistoryFilterChip(
             text = label,
             fontSize = 12.sp,
             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-            color = if (isSelected) Color.White else Slate200
+            color = if (isSelected) Color.White else colors.textSecondary
         )
     }
 }
@@ -239,27 +237,29 @@ private fun SessionCard(
     onInspectRequest: () -> Unit,
     onDeleteRequest: () -> Unit
 ) {
+    val colors = TremorTheme.colors
     var isExpanded by remember { mutableStateOf(false) }
-    val dateFormat = SimpleDateFormat("MMM d, yyyy • HH:mm", Locale.getDefault())
-    val formattedDate = dateFormat.format(Date(session.timestamp))
+    val formattedDate = remember(session.timestamp) {
+        SimpleDateFormat("MMM d, yyyy • HH:mm", Locale.getDefault())
+            .format(Date(session.timestamp))
+    }
 
     val badgeColor = when (session.testType) {
-        TestType.RESTING -> ClinicalTealLight
+        TestType.RESTING -> ClinicalTeal
         TestType.POSTURAL -> SignalCoral
-        TestType.CONTINUOUS_MONITOR -> ElectricCyan
+        TestType.CONTINUOUS_MONITOR -> colors.brandBlue
     }
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(Slate900)
-            .border(1.dp, Slate800, RoundedCornerShape(16.dp))
+            .background(colors.surface)
+            .border(1.dp, colors.border, RoundedCornerShape(16.dp))
             .clickable { isExpanded = !isExpanded }
             .padding(14.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            // Header Row: Protocol, Duration, Cohort Outcome Badge & Delete
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -274,7 +274,7 @@ private fun SessionCard(
                         text = session.testType.displayName,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = Color.White
+                        color = colors.textPrimary
                     )
 
                     Box(
@@ -299,7 +299,7 @@ private fun SessionCard(
                     Icon(
                         Icons.Default.Delete,
                         contentDescription = "Delete",
-                        tint = Slate400,
+                        tint = colors.textMuted,
                         modifier = Modifier.size(16.dp)
                     )
                 }
@@ -313,12 +313,12 @@ private fun SessionCard(
                 Text(
                     text = formattedDate,
                     style = MaterialTheme.typography.labelSmall,
-                    color = Slate400
+                    color = colors.textMuted
                 )
                 Text(
                     text = session.classification?.title ?: "DSP pending",
                     style = MaterialTheme.typography.labelSmall,
-                    color = Slate200,
+                    color = colors.textSecondary,
                     fontWeight = FontWeight.Medium
                 )
             }
@@ -328,7 +328,7 @@ private fun SessionCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(10.dp))
-                    .background(Slate950)
+                    .background(colors.surfaceInset)
                     .padding(horizontal = 12.dp, vertical = 9.dp),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -336,23 +336,23 @@ private fun SessionCard(
                     label = "PEAK HZ",
                     value = session.dominantFrequencyHz?.takeIf { it.isFinite() && it > 0f }
                         ?.let { String.format(Locale.US, "%.1f Hz", it) } ?: "--",
-                    valueColor = ElectricCyan
+                    valueColor = colors.brandBlue
                 )
                 SessionStatCol(
                     label = "BAND POWER",
                     value = session.tremorBandPower?.takeIf { it.isFinite() && it >= 0f }
                         ?.let { String.format(Locale.US, "%.3g", it) } ?: "--",
-                    valueColor = ClinicalTealLight
+                    valueColor = ClinicalTeal
                 )
                 SessionStatCol(
                     label = "SAMPLES",
                     value = "${session.sampleCount}",
-                    valueColor = Slate200
+                    valueColor = colors.textPrimary
                 )
                 SessionStatCol(
                     label = "RATE",
                     value = String.format(Locale.US, "%.0f Hz", session.effectiveSamplingRateHz),
-                    valueColor = Slate200
+                    valueColor = colors.textPrimary
                 )
             }
 
@@ -362,7 +362,7 @@ private fun SessionCard(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    HorizontalDivider(color = Slate800, thickness = 1.dp)
+                    HorizontalDivider(color = colors.border, thickness = 1.dp)
 
                     session.mlPredictedLabel?.let { mlLabel ->
                         val isElevated = (session.mlElevatedProbability ?: 0f) >= 0.5f
@@ -396,7 +396,7 @@ private fun SessionCard(
                         Text(
                             text = kinematicParts.joinToString("  •  "),
                             fontSize = 11.sp,
-                            color = Slate200
+                            color = colors.textSecondary
                         )
                     }
 
@@ -407,14 +407,14 @@ private fun SessionCard(
                         Text(
                             text = "DSP Episodes: ${session.spikeCount} reported$burdenText",
                             fontSize = 11.sp,
-                            color = Slate400
+                            color = colors.textMuted
                         )
                     }
 
                     Text(
                         text = "Hardware: ${if (session.hasGyroscopeData) "Gyroscope + Accelerometer Paired" else "Accelerometer Only"} • Pipeline: ${session.processingStatus}",
                         fontSize = 11.sp,
-                        color = Slate400
+                        color = colors.textMuted
                     )
 
                     if (session.notes.isNotBlank()) {
@@ -422,13 +422,13 @@ private fun SessionCard(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(Slate950)
+                                .background(colors.surfaceInset)
                                 .padding(10.dp)
                         ) {
                             Text(
                                 text = "Notes: ${session.notes}",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = Slate200
+                                color = colors.textSecondary
                             )
                         }
                     }
@@ -442,7 +442,7 @@ private fun SessionCard(
                             text = "Inspect Signal Replay & Export CSV",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = ElectricCyan
+                            color = colors.brandBlue
                         )
                     }
                 }
@@ -457,8 +457,9 @@ private fun SessionStatCol(
     value: String,
     valueColor: Color
 ) {
+    val colors = TremorTheme.colors
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(label, fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Slate400, letterSpacing = 0.5.sp)
+        Text(label, fontSize = 9.sp, fontWeight = FontWeight.Bold, color = colors.textMuted, letterSpacing = 0.5.sp)
         Text(value, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = valueColor)
     }
 }

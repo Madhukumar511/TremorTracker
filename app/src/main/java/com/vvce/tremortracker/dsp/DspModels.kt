@@ -42,6 +42,39 @@ data class ResampledSignal(
 }
 
 /**
+ * Uniformly resampled tri-axial accelerometer signal in m/s^2 ready for per-axis filtering.
+ */
+data class TriAxialResampledSignal(
+    val timestampsNs: LongArray,
+    val accelX: FloatArray,
+    val accelY: FloatArray,
+    val accelZ: FloatArray,
+    val samplingRateHz: Float
+) {
+    val size: Int get() = timestampsNs.size
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (javaClass != other?.javaClass) return false
+        other as TriAxialResampledSignal
+        return timestampsNs.contentEquals(other.timestampsNs) &&
+                accelX.contentEquals(other.accelX) &&
+                accelY.contentEquals(other.accelY) &&
+                accelZ.contentEquals(other.accelZ) &&
+                samplingRateHz == other.samplingRateHz
+    }
+
+    override fun hashCode(): Int {
+        var result = timestampsNs.contentHashCode()
+        result = 31 * result + accelX.contentHashCode()
+        result = 31 * result + accelY.contentHashCode()
+        result = 31 * result + accelZ.contentHashCode()
+        result = 31 * result + samplingRateHz.hashCode()
+        return result
+    }
+}
+
+/**
  * A discrete time window of resampled and filtered data.
  */
 data class DspWindow(
@@ -70,6 +103,53 @@ data class DspWindow(
         result = 31 * result + endTimestampNs.hashCode()
         result = 31 * result + rawSamples.contentHashCode()
         result = 31 * result + filteredSamples.contentHashCode()
+        result = 31 * result + samplingRateHz.hashCode()
+        return result
+    }
+}
+
+/**
+ * A discrete 5-second window containing both per-axis 0.5 Hz drift-removed signals (dx, dy, dz)
+ * and per-axis 3-12 Hz tremor-bandpass signals (fx, fy, fz) for SO(3) rotation-invariant extraction.
+ */
+data class TriAxialDspWindow(
+    val windowIndex: Int,
+    val startTimestampNs: Long,
+    val endTimestampNs: Long,
+    val driftRemovedX: FloatArray,
+    val driftRemovedY: FloatArray,
+    val driftRemovedZ: FloatArray,
+    val filteredX: FloatArray,
+    val filteredY: FloatArray,
+    val filteredZ: FloatArray,
+    val samplingRateHz: Float
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (javaClass != other?.javaClass) return false
+        other as TriAxialDspWindow
+        return windowIndex == other.windowIndex &&
+                startTimestampNs == other.startTimestampNs &&
+                endTimestampNs == other.endTimestampNs &&
+                driftRemovedX.contentEquals(other.driftRemovedX) &&
+                driftRemovedY.contentEquals(other.driftRemovedY) &&
+                driftRemovedZ.contentEquals(other.driftRemovedZ) &&
+                filteredX.contentEquals(other.filteredX) &&
+                filteredY.contentEquals(other.filteredY) &&
+                filteredZ.contentEquals(other.filteredZ) &&
+                samplingRateHz == other.samplingRateHz
+    }
+
+    override fun hashCode(): Int {
+        var result = windowIndex
+        result = 31 * result + startTimestampNs.hashCode()
+        result = 31 * result + endTimestampNs.hashCode()
+        result = 31 * result + driftRemovedX.contentHashCode()
+        result = 31 * result + driftRemovedY.contentHashCode()
+        result = 31 * result + driftRemovedZ.contentHashCode()
+        result = 31 * result + filteredX.contentHashCode()
+        result = 31 * result + filteredY.contentHashCode()
+        result = 31 * result + filteredZ.contentHashCode()
         result = 31 * result + samplingRateHz.hashCode()
         return result
     }
@@ -136,25 +216,43 @@ data class TremorFeatures(
     val energy: Float,
     val jerk: Float,
     val spectralEntropy: Float,
-    val tremorIndex: Float? = null
+    val tremorIndex: Float? = null,
+    val logTremorBandPower: Float = 0.0f,
+    val logLowBandPower: Float = 0.0f,
+    val coreBandPowerRatio: Float = 0.0f,
+    val logLowToTremorRatio: Float = 0.0f,
+    val rmsDrift3d: Float = 0.0f,
+    val spectralEntropyTremor: Float = 0.0f,
+    val peakProminence: Float = 0.0f,
+    val peakSharpness: Float = 0.0f,
+    val spectralFlatness: Float = 1.0f,
+    val axisPolarization: Float = 0.3333f,
+    val autocorrPeak3d: Float = 0.0f,
+    val temporalStationarity: Float = 1.0f
 ) {
     /**
-     * Serializes to the exact agreed 6-feature float32 array contract for ONNX inference.
-     * Order:
-     * 0: dominant_frequency_hz
-     * 1: tremor_band_power
-     * 2: tremor_band_power_ratio
-     * 3: rms_acceleration
-     * 4: jerk
-     * 5: spectral_entropy
+     * Serializes to the exact 18-feature float32 SO(3) rotation-invariant contract for ONNX inference.
+     * Matches Python ml_tooling/ingest_pads.py FEATURE_NAMES_3AXIS and ml_tooling/export_onnx.py 1:1.
      */
     fun toOnnxFeatureArray(): FloatArray = floatArrayOf(
         dominantFrequencyHz,
-        tremorBandPower,
+        logTremorBandPower,
+        logLowBandPower,
         tremorBandPowerRatio,
+        coreBandPowerRatio,
+        logLowToTremorRatio,
         rmsAcceleration,
+        rmsDrift3d,
         jerk,
-        spectralEntropy
+        spectralEntropy,
+        spectralEntropyTremor,
+        peakProminence,
+        peakSharpness,
+        spectralFlatness,
+        axisPolarization,
+        autocorrPeak3d,
+        temporalStationarity,
+        tremorBandPower
     )
 }
 

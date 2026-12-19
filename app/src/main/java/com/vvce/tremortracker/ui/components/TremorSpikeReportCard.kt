@@ -41,16 +41,11 @@ import androidx.compose.ui.unit.sp
 import com.vvce.tremortracker.dsp.RejectedArtifactEvent
 import com.vvce.tremortracker.dsp.TremorSpikeEvent
 import com.vvce.tremortracker.dsp.TremorSpikeReport
-import com.vvce.tremortracker.ui.theme.ClinicalTealLight
+import com.vvce.tremortracker.ui.theme.ClinicalTeal
 import com.vvce.tremortracker.ui.theme.ElectricCyan
 import com.vvce.tremortracker.ui.theme.SignalAmber
 import com.vvce.tremortracker.ui.theme.SignalCoral
-import com.vvce.tremortracker.ui.theme.Slate200
-import com.vvce.tremortracker.ui.theme.Slate400
-import com.vvce.tremortracker.ui.theme.Slate800
-import com.vvce.tremortracker.ui.theme.Slate850
-import com.vvce.tremortracker.ui.theme.Slate900
-import com.vvce.tremortracker.ui.theme.Slate950
+import com.vvce.tremortracker.ui.theme.TremorTheme
 import java.util.Locale
 
 @Composable
@@ -58,6 +53,7 @@ fun TremorSpikeReportCard(
     spikeReport: TremorSpikeReport,
     modifier: Modifier = Modifier
 ) {
+    val colors = TremorTheme.colors
     var isArtifactsExpanded by remember { mutableStateOf(false) }
     var showDetails by remember { mutableStateOf(false) }
 
@@ -85,8 +81,8 @@ fun TremorSpikeReportCard(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(Slate900)
-            .border(1.dp, Slate800, RoundedCornerShape(16.dp))
+            .background(colors.surface)
+            .border(1.dp, colors.border, RoundedCornerShape(16.dp))
             .padding(16.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -100,12 +96,12 @@ fun TremorSpikeReportCard(
                         text = "Rhythmic Episode Report",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
-                        color = Color.White
+                        color = colors.textPrimary
                     )
                     Text(
                         text = "DSP window detector • ${String.format(Locale.US, "%.0fs", spikeReport.totalTrialDurationSeconds)} recording",
                         style = MaterialTheme.typography.labelSmall,
-                        color = Slate400
+                        color = colors.textMuted
                     )
                 }
 
@@ -116,7 +112,7 @@ fun TremorSpikeReportCard(
                     Icon(
                         imageVector = Icons.Default.Info,
                         contentDescription = "About episode report",
-                        tint = ElectricCyan,
+                        tint = colors.brandBlue,
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -127,13 +123,13 @@ fun TremorSpikeReportCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(10.dp))
-                        .background(Slate850)
+                        .background(colors.surfaceElevated)
                         .padding(10.dp)
                 ) {
                     Text(
                         text = "Breaks your test into short 5-second checks to count rhythmic shaking bursts and estimate how long they lasted. Walking, bumps, or sudden gestures are separated under Flagged Activity. Not a medical diagnosis.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = Slate200,
+                        color = colors.textSecondary,
                         lineHeight = 16.sp
                     )
                 }
@@ -154,14 +150,14 @@ fun TremorSpikeReportCard(
                         label = "Episodes",
                         value = spikeReport.detectedSpikes.size.toString(),
                         subText = "detected windows",
-                        accentColor = if (spikeReport.detectedSpikes.isEmpty()) Slate200 else SignalCoral,
+                        accentColor = if (spikeReport.detectedSpikes.isEmpty()) colors.textSecondary else SignalCoral,
                         modifier = Modifier.weight(1f)
                     )
                     ReportMetricItem(
                         label = "Estimated Time",
                         value = String.format(Locale.US, "%.1fs", spikeReport.totalTremorDurationSeconds),
                         subText = "2.5s step sum",
-                        accentColor = ClinicalTealLight,
+                        accentColor = ClinicalTeal,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -173,14 +169,14 @@ fun TremorSpikeReportCard(
                         label = "Estimated Share",
                         value = String.format(Locale.US, "%.0f%%", spikeReport.tremorBurdenPercent),
                         subText = "of clean time",
-                        accentColor = ElectricCyan,
+                        accentColor = colors.brandBlue,
                         modifier = Modifier.weight(1f)
                     )
                     ReportMetricItem(
                         label = "Flagged Activity",
                         value = spikeReport.rejectedArtifacts.size.toString(),
                         subText = "motion / impact",
-                        accentColor = if (spikeReport.rejectedArtifacts.isEmpty()) Slate200 else SignalAmber,
+                        accentColor = if (spikeReport.rejectedArtifacts.isEmpty()) colors.textSecondary else SignalAmber,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -190,7 +186,7 @@ fun TremorSpikeReportCard(
                     text = "DETECTED EPISODES",
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
-                    color = Slate400,
+                    color = colors.textMuted,
                     letterSpacing = 1.sp
                 )
 
@@ -199,22 +195,22 @@ fun TremorSpikeReportCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(10.dp))
-                            .background(Slate950)
-                            .border(1.dp, Slate800, RoundedCornerShape(10.dp))
+                            .background(colors.surfaceInset)
+                            .border(1.dp, colors.border, RoundedCornerShape(10.dp))
                             .padding(14.dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
                                 imageVector = Icons.Default.Info,
                                 contentDescription = null,
-                                tint = Slate400,
+                                tint = colors.textMuted,
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = "No rhythmic 3–8 Hz episodes met detector thresholds in this trial.",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = Slate400
+                                color = colors.textMuted
                             )
                         }
                     }
@@ -228,7 +224,7 @@ fun TremorSpikeReportCard(
 
                 // Collapsible Flagged Gross-Motion / Impact Windows
                 if (spikeReport.rejectedArtifacts.isNotEmpty()) {
-                    HorizontalDivider(color = Slate800, thickness = 1.dp)
+                    HorizontalDivider(color = colors.border, thickness = 1.dp)
 
                     Row(
                         modifier = Modifier
@@ -257,7 +253,7 @@ fun TremorSpikeReportCard(
                         Icon(
                             imageVector = if (isArtifactsExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                             contentDescription = "Toggle flagged activity",
-                            tint = Slate400,
+                            tint = colors.textMuted,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -283,11 +279,12 @@ private fun ReportMetricItem(
     accentColor: Color,
     modifier: Modifier = Modifier
 ) {
+    val colors = TremorTheme.colors
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(10.dp))
-            .background(Slate950)
-            .border(1.dp, Slate800, RoundedCornerShape(10.dp))
+            .background(colors.surfaceInset)
+            .border(1.dp, colors.border, RoundedCornerShape(10.dp))
             .padding(horizontal = 10.dp, vertical = 10.dp)
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
@@ -295,7 +292,7 @@ private fun ReportMetricItem(
                 text = label,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Medium,
-                color = Slate400
+                color = colors.textMuted
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
@@ -310,7 +307,7 @@ private fun ReportMetricItem(
             Text(
                 text = subText,
                 fontSize = 10.sp,
-                color = Slate400
+                color = colors.textMuted
             )
         }
     }
@@ -318,12 +315,13 @@ private fun ReportMetricItem(
 
 @Composable
 private fun SpikeEventItem(spike: TremorSpikeEvent) {
+    val colors = TremorTheme.colors
     val bandLabel = if (spike.peakFrequencyHz <= 6.0f) "3–6 Hz Band" else "6–8 Hz Band"
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
-            .background(Slate950)
+            .background(colors.surfaceInset)
             .border(1.dp, SignalCoral.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
             .padding(12.dp)
     ) {
@@ -352,21 +350,21 @@ private fun SpikeEventItem(spike: TremorSpikeEvent) {
                         text = "Window #${spike.spikeId}",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = Color.White
+                        color = colors.textPrimary
                     )
                 }
 
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(6.dp))
-                        .background(Slate850)
+                        .background(colors.surfaceElevated)
                         .padding(horizontal = 7.dp, vertical = 2.dp)
                 ) {
                     Text(
                         text = bandLabel,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Medium,
-                        color = Slate200
+                        color = colors.textSecondary
                     )
                 }
             }
@@ -378,18 +376,18 @@ private fun SpikeEventItem(spike: TremorSpikeEvent) {
                 Text(
                     text = "Peak: ${String.format(Locale.US, "%.1f Hz", spike.peakFrequencyHz)}",
                     fontSize = 11.sp,
-                    color = ElectricCyan,
+                    color = colors.brandBlue,
                     fontWeight = FontWeight.Medium
                 )
                 Text(
                     text = "Power: ${String.format(Locale.US, "%.3g", spike.tremorPower)}",
                     fontSize = 11.sp,
-                    color = Slate200
+                    color = colors.textSecondary
                 )
                 Text(
                     text = "RMS: ${String.format(Locale.US, "%.2f m/s²", spike.rmsAmplitude)}",
                     fontSize = 11.sp,
-                    color = Slate200
+                    color = colors.textSecondary
                 )
             }
         }
@@ -398,12 +396,13 @@ private fun SpikeEventItem(spike: TremorSpikeEvent) {
 
 @Composable
 private fun ArtifactItem(artifact: RejectedArtifactEvent) {
+    val colors = TremorTheme.colors
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(8.dp))
-            .background(Slate950)
-            .border(1.dp, Slate800, RoundedCornerShape(8.dp))
+            .background(colors.surfaceInset)
+            .border(1.dp, colors.border, RoundedCornerShape(8.dp))
             .padding(10.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -422,13 +421,13 @@ private fun ArtifactItem(artifact: RejectedArtifactEvent) {
                     text = "FILTERED",
                     fontSize = 9.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Slate400
+                    color = colors.textMuted
                 )
             }
             Text(
                 text = artifact.rejectionReason,
                 fontSize = 11.sp,
-                color = Slate400
+                color = colors.textMuted
             )
         }
     }

@@ -23,7 +23,12 @@ class OnnxModelRunnerTest {
 
         assertEquals(ModelLifecycleState.ModelFileNotFound, runner.state)
 
-        val result = runner.runInference(floatArrayOf(5.0f, 0.05f, 0.6f, 0.2f, 1.5f, 0.4f))
+        val validVector = FloatArray(OnnxContractValidator.EXPECTED_FEATURE_COUNT).apply {
+            this[0] = 5.0f
+            this[3] = 0.6f
+            this[17] = 0.05f
+        }
+        val result = runner.runInference(validVector)
         assertEquals(InferenceResult.ModelNotLoaded, result)
 
         runner.close()
@@ -38,7 +43,12 @@ class OnnxModelRunnerTest {
         val result = runner.runInference(floatArrayOf(5.0f, 0.05f, 0.6f))
         assertEquals(InferenceResult.ModelNotLoaded, result)
 
-        val windowedResult = runner.runWindowedInference(listOf(floatArrayOf(5.0f, 0.05f, 0.6f, 0.2f, 1.5f, 0.4f)))
+        val validVector = FloatArray(OnnxContractValidator.EXPECTED_FEATURE_COUNT).apply {
+            this[0] = 5.0f
+            this[3] = 0.6f
+            this[17] = 0.05f
+        }
+        val windowedResult = runner.runWindowedInference(listOf(validVector))
         assertEquals(InferenceResult.ModelNotLoaded, windowedResult)
 
         runner.close()

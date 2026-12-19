@@ -1,13 +1,20 @@
 package com.vvce.tremortracker
 
+import android.Manifest
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.core.content.ContextCompat
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -68,6 +75,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -84,7 +92,9 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.vvce.tremortracker.data.auth.AuthState
+import com.vvce.tremortracker.service.TremorBackgroundMonitorService
 import com.vvce.tremortracker.ui.components.SessionDetailSheet
+import com.vvce.tremortracker.ui.components.SettingsSheet
 import com.vvce.tremortracker.ui.navigation.Screen
 import com.vvce.tremortracker.ui.screens.AuthScreen
 import com.vvce.tremortracker.ui.screens.DashboardScreen
@@ -96,13 +106,9 @@ import com.vvce.tremortracker.ui.theme.ClinicalTeal
 import com.vvce.tremortracker.ui.theme.ClinicalTealLight
 import com.vvce.tremortracker.ui.theme.ElectricCyan
 import com.vvce.tremortracker.ui.theme.SignalEmerald
-import com.vvce.tremortracker.ui.theme.Slate200
-import com.vvce.tremortracker.ui.theme.Slate400
-import com.vvce.tremortracker.ui.theme.Slate50
 import com.vvce.tremortracker.ui.theme.Slate800
-import com.vvce.tremortracker.ui.theme.Slate850
-import com.vvce.tremortracker.ui.theme.Slate900
 import com.vvce.tremortracker.ui.theme.Slate950
+import com.vvce.tremortracker.ui.theme.TremorTheme
 import com.vvce.tremortracker.ui.theme.TremorTrackerTheme
 import com.vvce.tremortracker.ui.viewmodel.AuthViewModel
 import com.vvce.tremortracker.ui.viewmodel.MainViewModel
@@ -121,13 +127,28 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
+            statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
         )
         super.onCreate(savedInstanceState)
         setContent {
-            TremorTrackerTheme {
-                val app = application as TremorTrackerApp
+            val app = application as TremorTrackerApp
+            val isDarkMode by app.themePreferences.isDarkMode.collectAsState()
+
+            LaunchedEffect(isDarkMode) {
+                val style = if (isDarkMode) {
+                    SystemBarStyle.dark(Color.TRANSPARENT)
+                } else {
+                    SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                }
+                enableEdgeToEdge(
+                    statusBarStyle = style,
+                    navigationBarStyle = style
+                )
+            }
+
+            TremorTrackerTheme(darkTheme = isDarkMode) {
+                val colors = TremorTheme.colors
                 val authState by authViewModel.authState.collectAsState()
                 var sawUnauthenticated by remember { mutableStateOf(false) }
                 var showWelcome by remember { mutableStateOf(false) }
@@ -137,9 +158,30 @@ class MainActivity : ComponentActivity() {
                         AuthState.Unauthenticated -> {
                             sawUnauthenticated = true
                             showWelcome = false
+                            TremorBackgroundMonitorService.stop(this@MainActivity)
+                            TremorBackgroundMonitorService.cancelUserAlerts(this@MainActivity)
+                            app.backgroundMonitorPreferences.unbindUser()
+                            app.themePreferences.unbindUser()
+                            viewModel.onUserSignedOut()
+                            chatViewModel.clearChat()
                         }
                         is AuthState.Authenticated -> {
+                            val userLabel = current.displayName ?: current.email
                             app.aiPrivacyPreferences.bindUser(current.userId)
+                            app.themePreferences.bindUser(current.userId)
+                            app.backgroundMonitorPreferences.bindUser(current.userId, userLabel)
+                            if (app.backgroundMonitorPreferences.isEnabled.value) {
+                                if (hasRequiredBgMonitorPermissions(this@MainActivity)) {
+                                    TremorBackgroundMonitorService.start(
+                                        context = this@MainActivity,
+                                        userId = current.userId,
+                                        userLabel = userLabel
+                                    )
+                                } else {
+                                    app.backgroundMonitorPreferences.setEnabled(false)
+                                }
+                            }
+                            viewModel.syncWithCloudForUser(current.userId)
                             if (sawUnauthenticated) {
                                 showWelcome = true
                                 delay(1650L)
@@ -156,10 +198,10 @@ class MainActivity : ComponentActivity() {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .background(Slate950),
+                                .background(colors.background),
                             contentAlignment = Alignment.Center
                         ) {
-                            CircularProgressIndicator(color = ClinicalTealLight)
+                            CircularProgressIndicator(color = colors.brandBlue)
                         }
                     }
                     AuthState.Unauthenticated -> {
@@ -169,8 +211,17 @@ class MainActivity : ComponentActivity() {
                         MainAppScreen(
                             viewModel = viewModel,
                             chatViewModel = chatViewModel,
+                            userId = state.userId,
                             userEmail = state.email,
-                            onSignOut = { authViewModel.signOut() }
+                            userDisplayName = state.displayName,
+                            onSignOut = {
+                                TremorBackgroundMonitorService.stop(this@MainActivity)
+                                TremorBackgroundMonitorService.cancelUserAlerts(this@MainActivity)
+                                app.backgroundMonitorPreferences.unbindUser()
+                                viewModel.signOutAndClearLocal {
+                                    authViewModel.signOut()
+                                }
+                            }
                         )
 
                         AnimatedVisibility(
@@ -196,13 +247,14 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun FirstLoginAiConsentHost(app: TremorTrackerApp) {
+    val colors = TremorTheme.colors
     val hasAnsweredConsent by app.aiPrivacyPreferences.hasAnsweredConsent.collectAsState()
     if (!hasAnsweredConsent) {
         AlertDialog(
             onDismissRequest = { app.aiPrivacyPreferences.setShareHistory(false) },
-            containerColor = Slate900,
-            titleContentColor = Slate50,
-            textContentColor = Slate200,
+            containerColor = colors.surface,
+            titleContentColor = colors.textPrimary,
+            textContentColor = colors.textSecondary,
             icon = {
                 Icon(
                     imageVector = Icons.Rounded.AutoAwesome,
@@ -219,9 +271,9 @@ private fun FirstLoginAiConsentHost(app: TremorTrackerApp) {
             },
             text = {
                 Text(
-                    text = "Allow Tracker AI to read your saved tremor assessments so it can explain your results and trends.\n\nYou can change this anytime at the bottom of Diagnostics.",
+                    text = "Allow Tracker AI to read your saved tremor assessments so it can explain your results and trends.\n\nYou can change this anytime in Settings or Diagnostics.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = Slate200,
+                    color = colors.textSecondary,
                     lineHeight = 18.sp
                 )
             },
@@ -241,7 +293,7 @@ private fun FirstLoginAiConsentHost(app: TremorTrackerApp) {
                 TextButton(
                     onClick = { app.aiPrivacyPreferences.setShareHistory(false) }
                 ) {
-                    Text("Keep Private", color = Slate400)
+                    Text("Keep Private", color = colors.textMuted)
                 }
             }
         )
@@ -283,13 +335,14 @@ private fun WelcomeCelebrationScreen(
         }
     }
 
+    val colors = TremorTheme.colors
     val greetingName = displayName?.trim()?.takeIf { it.isNotEmpty() }
         ?: email?.substringBefore("@")?.replaceFirstChar { it.uppercase() }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Slate950)
+            .background(colors.background)
             .padding(horizontal = 32.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -336,7 +389,7 @@ private fun WelcomeCelebrationScreen(
                 Text(
                     text = "SIGNED IN",
                     style = MaterialTheme.typography.labelSmall,
-                    color = ElectricCyan,
+                    color = colors.brandBlue,
                     letterSpacing = 2.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -345,21 +398,21 @@ private fun WelcomeCelebrationScreen(
                     text = if (greetingName != null) "Welcome, $greetingName!" else "Welcome to TremorTracker!",
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
-                    color = Slate50,
+                    color = colors.textPrimary,
                     textAlign = TextAlign.Center
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = "Preparing your motor monitor & cloud history...",
                     style = MaterialTheme.typography.bodySmall,
-                    color = Slate400,
+                    color = colors.textMuted,
                     textAlign = TextAlign.Center
                 )
                 Spacer(modifier = Modifier.height(22.dp))
                 LinearProgressIndicator(
                     progress = { progress.value },
                     color = SignalEmerald,
-                    trackColor = Slate800,
+                    trackColor = colors.border,
                     modifier = Modifier
                         .fillMaxWidth(0.55f)
                         .height(4.dp)
@@ -374,7 +427,9 @@ private fun WelcomeCelebrationScreen(
 fun MainAppScreen(
     viewModel: MainViewModel,
     chatViewModel: TremorChatViewModel,
+    userId: String = "",
     userEmail: String? = null,
+    userDisplayName: String? = null,
     onSignOut: () -> Unit = {}
 ) {
     val navController = rememberNavController()
@@ -400,8 +455,8 @@ fun MainAppScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    LaunchedEffect(Unit) {
-        viewModel.restoreCloudSessionsIfEmpty()
+    LaunchedEffect(userId) {
+        viewModel.syncWithCloudForUser(userId)
     }
 
     LaunchedEffect(isAppForeground, currentRoute) {
@@ -424,19 +479,68 @@ fun MainAppScreen(
         Screen.Progress
     )
 
+    val colors = TremorTheme.colors
+    val app = context.applicationContext as TremorTrackerApp
+    var showSettingsSheet by remember { mutableStateOf(false) }
+    val userLabel = userDisplayName ?: userEmail
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { _ ->
+        val grantedAll = hasRequiredBgMonitorPermissions(context)
+        if (grantedAll && userId.isNotBlank()) {
+            app.backgroundMonitorPreferences.setEnabled(true)
+            val started = TremorBackgroundMonitorService.start(context, userId, userLabel)
+            if (!started) {
+                app.backgroundMonitorPreferences.setEnabled(false)
+                scope.launch {
+                    snackbarHostState.showSnackbar("Unable to start background monitor right now.")
+                }
+            }
+        } else {
+            app.backgroundMonitorPreferences.setEnabled(false)
+            scope.launch {
+                snackbarHostState.showSnackbar(
+                    "Allow Activity & Notification permissions to enable background tremor alerts."
+                )
+            }
+        }
+    }
+
+    val toggleBackgroundMonitor: (Boolean) -> Unit = { enable ->
+        if (!enable) {
+            app.backgroundMonitorPreferences.setEnabled(false)
+            TremorBackgroundMonitorService.stop(context)
+        } else {
+            val missing = missingBgMonitorPermissions(context)
+            if (missing.isEmpty() && userId.isNotBlank()) {
+                app.backgroundMonitorPreferences.setEnabled(true)
+                val started = TremorBackgroundMonitorService.start(context, userId, userLabel)
+                if (!started) {
+                    app.backgroundMonitorPreferences.setEnabled(false)
+                    scope.launch {
+                        snackbarHostState.showSnackbar("Unable to start background monitor right now.")
+                    }
+                }
+            } else {
+                permissionLauncher.launch(missing.toTypedArray())
+            }
+        }
+    }
+
     val density = LocalDensity.current
     val isKeyboardOpen = WindowInsets.ime.getBottom(density) > WindowInsets.navigationBars.getBottom(density)
     val showBottomBar = !(currentRoute == Screen.TremorAi.route && isKeyboardOpen)
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = colors.background,
         snackbarHost = {
             SnackbarHost(hostState = snackbarHostState) { data ->
                 Snackbar(
                     snackbarData = data,
-                    containerColor = Slate850,
-                    contentColor = Slate200,
+                    containerColor = colors.surfaceElevated,
+                    contentColor = colors.textPrimary,
                     shape = RoundedCornerShape(12.dp)
                 )
             }
@@ -444,9 +548,9 @@ fun MainAppScreen(
         bottomBar = {
             if (showBottomBar) {
                 Column {
-                    HorizontalDivider(color = Slate800, thickness = 1.dp)
+                    HorizontalDivider(color = colors.border, thickness = 1.dp)
                     NavigationBar(
-                        containerColor = Slate900,
+                        containerColor = colors.navBar,
                         tonalElevation = 0.dp
                     ) {
                         navigationItems.forEach { screen ->
@@ -474,14 +578,14 @@ fun MainAppScreen(
                                     if (isSpecialCenter) {
                                         Box(
                                             modifier = Modifier
-                                                .size(34.dp)
+                                                .size(36.dp)
                                                 .graphicsLayer {
                                                     scaleX = iconScale
                                                     scaleY = iconScale
                                                 }
                                                 .clip(CircleShape)
                                                 .background(
-                                                    if (isSelected) SignalEmerald else SignalEmerald.copy(alpha = 0.20f)
+                                                    if (isSelected) SignalEmerald else SignalEmerald.copy(alpha = 0.18f)
                                                 )
                                                 .border(
                                                     width = 1.5.dp,
@@ -493,7 +597,7 @@ fun MainAppScreen(
                                             Icon(
                                                 imageVector = screen.icon,
                                                 contentDescription = screen.title,
-                                                tint = if (isSelected) Slate950 else SignalEmerald,
+                                                tint = if (isSelected) ComposeColor.White else SignalEmerald,
                                                 modifier = Modifier.size(18.dp)
                                             )
                                         }
@@ -517,15 +621,15 @@ fun MainAppScreen(
                                     )
                                 },
                                 colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = if (isSpecialCenter) Slate950 else ClinicalTealLight,
-                                    selectedTextColor = if (isSpecialCenter) SignalEmerald else ClinicalTealLight,
+                                    selectedIconColor = if (isSpecialCenter) ComposeColor.White else colors.brandBlue,
+                                    selectedTextColor = if (isSpecialCenter) SignalEmerald else colors.brandBlue,
                                     indicatorColor = if (isSpecialCenter) {
-                                        androidx.compose.ui.graphics.Color.Transparent
+                                        ComposeColor.Transparent
                                     } else {
-                                        ClinicalTeal.copy(alpha = 0.16f)
+                                        colors.brandBlue.copy(alpha = 0.14f)
                                     },
-                                    unselectedIconColor = Slate400,
-                                    unselectedTextColor = if (isSpecialCenter) SignalEmerald else Slate400
+                                    unselectedIconColor = colors.textMuted,
+                                    unselectedTextColor = if (isSpecialCenter) SignalEmerald else colors.textMuted
                                 )
                             )
                         }
@@ -540,8 +644,8 @@ fun MainAppScreen(
             modifier = Modifier
                 .padding(innerPadding)
                 .consumeWindowInsets(innerPadding),
-            enterTransition = { fadeIn(animationSpec = tween(120)) },
-            exitTransition = { fadeOut(animationSpec = tween(90)) }
+            enterTransition = { fadeIn(animationSpec = tween(75)) },
+            exitTransition = { fadeOut(animationSpec = tween(50)) }
         ) {
             composable(Screen.Dashboard.route) {
                 DashboardScreen(
@@ -554,7 +658,8 @@ fun MainAppScreen(
                             launchSingleTop = true
                             restoreState = true
                         }
-                    }
+                    },
+                    onOpenSettings = { showSettingsSheet = true }
                 )
             }
             composable(Screen.GuidedTest.route) {
@@ -570,10 +675,28 @@ fun MainAppScreen(
                 ProgressScreen(
                     viewModel = viewModel,
                     userEmail = userEmail,
+                    onToggleBackgroundMonitor = toggleBackgroundMonitor,
                     onSignOut = onSignOut
                 )
             }
         }
+    }
+
+    if (showSettingsSheet) {
+        val isDarkMode by app.themePreferences.isDarkMode.collectAsState()
+        val shareAiHistory by app.aiPrivacyPreferences.shareHistoryEnabled.collectAsState()
+        val bgMonitorEnabled by app.backgroundMonitorPreferences.isEnabled.collectAsState()
+        val bgMonitorStatus by app.backgroundMonitorPreferences.statusText.collectAsState()
+        SettingsSheet(
+            isDarkMode = isDarkMode,
+            onSelectDarkMode = { app.themePreferences.setDarkMode(it) },
+            shareAiHistory = shareAiHistory,
+            onToggleShareAiHistory = { app.aiPrivacyPreferences.setShareHistory(it) },
+            backgroundMonitorEnabled = bgMonitorEnabled,
+            backgroundMonitorStatus = bgMonitorStatus,
+            onToggleBackgroundMonitor = toggleBackgroundMonitor,
+            onDismiss = { showSettingsSheet = false }
+        )
     }
 
     selectedSessionDetail?.let { detail ->
@@ -593,3 +716,23 @@ fun MainAppScreen(
         )
     }
 }
+
+private fun missingBgMonitorPermissions(context: Context): List<String> {
+    val missing = mutableListOf<String>()
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+        ContextCompat.checkSelfPermission(context, Manifest.permission.ACTIVITY_RECOGNITION)
+        != PackageManager.PERMISSION_GRANTED
+    ) {
+        missing.add(Manifest.permission.ACTIVITY_RECOGNITION)
+    }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
+        != PackageManager.PERMISSION_GRANTED
+    ) {
+        missing.add(Manifest.permission.POST_NOTIFICATIONS)
+    }
+    return missing
+}
+
+private fun hasRequiredBgMonitorPermissions(context: Context): Boolean =
+    missingBgMonitorPermissions(context).isEmpty()

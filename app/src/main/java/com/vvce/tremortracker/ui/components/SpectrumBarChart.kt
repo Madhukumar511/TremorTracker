@@ -50,12 +50,7 @@ import com.vvce.tremortracker.ui.theme.ClinicalTeal
 import com.vvce.tremortracker.ui.theme.ClinicalTealLight
 import com.vvce.tremortracker.ui.theme.CyanGlow
 import com.vvce.tremortracker.ui.theme.ElectricCyan
-import com.vvce.tremortracker.ui.theme.Slate200
-import com.vvce.tremortracker.ui.theme.Slate400
-import com.vvce.tremortracker.ui.theme.Slate800
-import com.vvce.tremortracker.ui.theme.Slate850
-import com.vvce.tremortracker.ui.theme.Slate900
-import com.vvce.tremortracker.ui.theme.Slate950
+import com.vvce.tremortracker.ui.theme.TremorTheme
 import java.util.Locale
 import kotlin.math.abs
 
@@ -70,6 +65,7 @@ fun SpectrumBarChart(
     spectrum: List<Pair<Float, Float>>,
     modifier: Modifier = Modifier
 ) {
+    val colors = TremorTheme.colors
     val cleanSpectrum = remember(spectrum) {
         SpectrumProcessor.sanitizeAndDecimate(spectrum)
     }
@@ -90,8 +86,8 @@ fun SpectrumBarChart(
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
-            .background(Slate900)
-            .border(1.dp, Slate800, RoundedCornerShape(16.dp))
+            .background(colors.surface)
+            .border(1.dp, colors.border, RoundedCornerShape(16.dp))
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -104,7 +100,7 @@ fun SpectrumBarChart(
                 Text(
                     text = "Power Spectral Density",
                     style = MaterialTheme.typography.titleLarge,
-                    color = Color.White,
+                    color = colors.textPrimary,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
@@ -119,7 +115,7 @@ fun SpectrumBarChart(
                         "Welch PSD (1–15 Hz) • (m/s²)²/Hz"
                     },
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (maxPoint != null && maxPoint.first in 3.0f..8.0f) CyanGlow else ElectricCyan,
+                    color = if (maxPoint != null && maxPoint.first in 3.0f..8.0f) colors.brandBlue else ClinicalTeal,
                     fontWeight = FontWeight.SemiBold
                 )
             }
@@ -130,7 +126,7 @@ fun SpectrumBarChart(
                 Icon(
                     imageVector = Icons.Default.Info,
                     contentDescription = "About power spectrum",
-                    tint = ElectricCyan,
+                    tint = colors.brandBlue,
                     modifier = Modifier.size(18.dp)
                 )
             }
@@ -141,13 +137,13 @@ fun SpectrumBarChart(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(10.dp))
-                    .background(Slate850)
+                    .background(colors.surfaceElevated)
                     .padding(10.dp)
             ) {
                 Text(
                     text = "Shows which movement speeds appeared most during your test. Taller bars mean stronger motion at that speed (cycles per second, Hz). The shaded 3–8 Hz area is where rhythmic hand tremor usually appears — drag across the bars to inspect. Not a medical diagnosis.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = Slate200,
+                    color = colors.textSecondary,
                     lineHeight = 16.sp
                 )
             }
@@ -159,8 +155,8 @@ fun SpectrumBarChart(
                     .fillMaxWidth()
                     .height(140.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(Slate950)
-                    .border(1.dp, Slate800, RoundedCornerShape(12.dp))
+                    .background(colors.surfaceInset)
+                    .border(1.dp, colors.border, RoundedCornerShape(12.dp))
                     .padding(16.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -171,19 +167,19 @@ fun SpectrumBarChart(
                     Icon(
                         imageVector = Icons.Default.Info,
                         contentDescription = null,
-                        tint = Slate400,
+                        tint = colors.textMuted,
                         modifier = Modifier.size(20.dp)
                     )
                     Text(
                         text = "No usable PSD data from 1–15 Hz",
                         style = MaterialTheme.typography.titleMedium,
-                        color = Slate200,
+                        color = colors.textPrimary,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = "Spectral power was missing, non-finite, or below the display threshold.",
                         fontSize = 11.sp,
-                        color = Slate400
+                        color = colors.textMuted
                     )
                 }
             }
@@ -192,12 +188,12 @@ fun SpectrumBarChart(
             activePoint?.let { (freq, power) ->
                 val isPeak = inspectedIndex == peakIndex
                 val inTremorBand = freq in 3.0f..8.0f
-                val accent = if (inTremorBand) CyanGlow else ClinicalTealLight
+                val accent = if (inTremorBand) colors.brandBlue else ClinicalTeal
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(10.dp))
-                        .background(Slate950)
+                        .background(colors.surfaceInset)
                         .border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -209,12 +205,12 @@ fun SpectrumBarChart(
                             else "Inspected Bin • ${String.format(Locale.US, "%.2f Hz", freq)}",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = Slate200
+                            color = colors.textPrimary
                         )
                         Text(
                             text = if (inTremorBand) "Within 3–8 Hz band" else "Outside 3–8 Hz band",
                             fontSize = 10.sp,
-                            color = Slate400
+                            color = colors.textMuted
                         )
                     }
                     Row(
@@ -226,10 +222,10 @@ fun SpectrumBarChart(
                                 text = "Peak",
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = ElectricCyan,
+                                color = colors.brandBlue,
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(6.dp))
-                                    .background(Slate850)
+                                    .background(colors.surfaceElevated)
                                     .clickable { inspectedIndex = peakIndex }
                                     .padding(horizontal = 7.dp, vertical = 3.dp)
                             )
@@ -252,12 +248,12 @@ fun SpectrumBarChart(
                 Text(
                     text = String.format(Locale.US, "Max: %.3g (m/s²)²/Hz", maxPower),
                     fontSize = 10.sp,
-                    color = Slate400
+                    color = colors.textMuted
                 )
                 Text(
                     text = "Drag or tap spectrum • 3–8 Hz band shaded",
                     fontSize = 10.sp,
-                    color = ElectricCyan,
+                    color = colors.brandBlue,
                     fontWeight = FontWeight.Medium
                 )
             }
@@ -287,8 +283,8 @@ fun SpectrumBarChart(
                     .fillMaxWidth()
                     .height(152.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(Slate950)
-                    .border(1.dp, Slate800, RoundedCornerShape(12.dp))
+                    .background(colors.surfaceInset)
+                    .border(1.dp, colors.border, RoundedCornerShape(12.dp))
                     .padding(horizontal = 10.dp, vertical = 10.dp)
             ) {
                 Canvas(
@@ -345,7 +341,7 @@ fun SpectrumBarChart(
                     for (g in 0..2) {
                         val gy = vTop + usableH * (g / 2f)
                         drawLine(
-                            color = Slate800,
+                            color = colors.border,
                             start = Offset(0f, gy),
                             end = Offset(width, gy),
                             strokeWidth = 1f,
@@ -438,11 +434,11 @@ fun SpectrumBarChart(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text("1 Hz", style = MaterialTheme.typography.labelSmall, color = Slate400)
-                Text("3 Hz", style = MaterialTheme.typography.labelSmall, color = ElectricCyan, fontWeight = FontWeight.SemiBold)
-                Text("8 Hz", style = MaterialTheme.typography.labelSmall, color = ElectricCyan, fontWeight = FontWeight.SemiBold)
-                Text("12 Hz", style = MaterialTheme.typography.labelSmall, color = Slate400)
-                Text("15 Hz", style = MaterialTheme.typography.labelSmall, color = Slate400)
+                Text("1 Hz", style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
+                Text("3 Hz", style = MaterialTheme.typography.labelSmall, color = colors.brandBlue, fontWeight = FontWeight.SemiBold)
+                Text("8 Hz", style = MaterialTheme.typography.labelSmall, color = colors.brandBlue, fontWeight = FontWeight.SemiBold)
+                Text("12 Hz", style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
+                Text("15 Hz", style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
             }
         }
     }
